@@ -9,8 +9,8 @@ Works on recipe sites in multiple languages (English, Portuguese, Spanish) and f
 Recipe sites are full of filler. Chef's Mode:
 
 - **Reads the recipe** from the page using Schema.org data when available, or by finding common patterns (ingredients list, instructions, main image).
-- **Opens a full-screen overlay** with a dark, high-contrast layout so you can read from a distance while cooking.
-- **Lets you tick off ingredients** with checkboxes as you go.
+- **Opens a full-screen overlay** with a warm cream background, tomato-red text and large type so you can read from a distance while cooking.
+- **Lets you tick off ingredients and steps** as you go.
 - **Runs entirely in your browser**—no data is sent to any server.
 
 Best results on sites that use standard recipe markup (Schema.org `Recipe` or `itemprop` attributes). On other sites it falls back to heuristics and may miss some content.

@@ -4,299 +4,317 @@
   let previousHtmlOverflow = "";
   let previousBodyOverflow = "";
 
-  const CHEFS_MODE_STYLES = `
-      @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:ital,wght@0,400;0,600;0,700;1,400&display=swap');
-      @import url('https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&display=swap');
+  const FONT_LINK_ID = "chefs-mode-fonts";
+  const FONT_URL =
+    "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap";
 
+  const CHEFS_MODE_STYLES = `
       :host {
+        all: initial;
         position: fixed;
         inset: 0;
         z-index: 2147483647;
-        font-family: "Roboto Mono", SF Mono, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
       }
 
-      :host .chefs-mode-backdrop {
-        position: absolute;
-        inset: 0;
-        background: rgba(34, 34, 34, 0.98);
+      *, *::before, *::after { box-sizing: border-box; }
+
+      /* =========================================================
+         Design tokens
+         ========================================================= */
+
+      /* Type + shape: light grotesk, lowercase labels,
+         square corners */
+      .cm-app {
+        --font-display: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+        --font-body: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+        --font-label: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+
+        --title-size: clamp(40px, 5.6vw, 76px);
+        --title-weight: 400;
+        --title-leading: 0.98;
+        --title-tracking: -0.04em;
+        --title-case: lowercase;
+
+        --label-size: 16px;
+        --label-weight: 400;
+        --label-tracking: 0;
+        --label-case: lowercase;
+
+        --meta-value-size: 16px;
+        --body-size: 19px;
+        --body-leading: 1.4;
+        --num-weight: 400;
+
+        --radius-image: 0;
+        --radius-check: 0;
+                --border-w: 1px;
       }
 
-      :host .chefs-mode-shell {
-        position: relative;
+      /* Colors: warm cream background, tomato-red text */
+      .cm-app {
+        --bg: #fbf1ea;
+        --ink: #c23a1c;
+        --muted: rgba(194, 58, 28, 0.7);
+        --line: rgba(194, 58, 28, 0.28);
+        --accent: #c23a1c;
+        --accent-ink: #fbf1ea;
+        --image-bg: rgba(194, 58, 28, 0.08);
+      }
+
+      /* =========================================================
+         Layout
+         ========================================================= */
+      .cm-app {
+        position: fixed;
         inset: 0;
-        padding: 48px 24px;
-        display: flex;
-        align-items: flex-start;
-        justify-content: center;
-        color: #ffffff;
-        height: 100vh;
-        box-sizing: border-box;
         overflow-y: auto;
+        overscroll-behavior: contain;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-body);
+        font-size: var(--body-size);
+        line-height: var(--body-leading);
+        -webkit-font-smoothing: antialiased;
+        transition: background-color 0.3s ease, color 0.3s ease;
       }
 
-      :host .chefs-mode-card {
+      .cm-page {
         width: 100%;
         max-width: 1200px;
         margin: 0 auto;
-        box-sizing: border-box;
+        padding: 20px 24px 96px;
         display: flex;
         flex-direction: column;
-        gap: 64px;
+        gap: 48px;
       }
 
-      :host .chefs-mode-header {
+      /* Top bar */
+      .cm-topbar {
         display: flex;
-        align-items: flex-start;
+        align-items: center;
         justify-content: space-between;
         gap: 16px;
       }
 
-      :host .chefs-mode-title-block {
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-        flex: 1;
-      }
-
-      :host .chefs-mode-title {
+      .cm-brand,
+      .cm-label {
         margin: 0;
-        font-size: clamp(30px, 3.4vw, 40px);
-        font-weight: 600;
-        line-height: 1.1;
-        letter-spacing: 0.02em;
-        color: #ffffff;
+        font-family: var(--font-label);
+        font-size: var(--label-size);
+        font-weight: var(--label-weight);
+        letter-spacing: var(--label-tracking);
+        text-transform: var(--label-case);
       }
 
-      :host .chefs-mode-close {
-        background: transparent;
-        border: none;
+      .cm-label { color: var(--muted); }
+
+      .cm-close:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
+      }
+
+      .cm-close {
+        all: unset;
+        cursor: pointer;
         width: 40px;
         height: 40px;
-        min-width: 40px;
-        min-height: 40px;
-        border-radius: 0;
-        padding: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        flex-shrink: 0;
-        margin-top: 0;
-        position: fixed;
-        top: 16px;
-        right: 24px;
-        transition: background 0.15s ease, transform 0.1s ease;
+        display: grid;
+        place-items: center;
+        color: var(--ink);
+        transition: transform 0.15s ease;
       }
 
-      :host .chefs-mode-close-icon {
-        font-family: 'Google Sans', sans-serif;
-        font-size: 32px;
-        color: #ffffff;
-        font-weight: 300;
-      }
+      .cm-close:hover { transform: rotate(90deg); }
+      .cm-close svg { width: 20px; height: 20px; }
 
-      :host .chefs-mode-close:hover {
-        background: transparent;
-        transform: translateY(-1px);
-      }
-
-      :host .chefs-mode-meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 48px;
-        font-size: 16px;
-        letter-spacing: 0.2em;
-        text-transform: uppercase;
-        opacity: 0.86;
-      }
-
-      :host .chefs-mode-meta-item {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-
-      :host .chefs-mode-meta-label {
-        font-size: 11px;
-        opacity: 0.7;
-      }
-
-      :host .chefs-mode-meta-value {
-        font-size: 13px;
-        font-weight: 400;
-      }
-
-      :host .chefs-mode-hero {
-        display: flex;
-        justify-content: center;
-      }
-
-      :host .chefs-mode-hero-inner {
-        border-radius: 4px;
-        overflow: hidden;
-        background: #111;
-        max-width: 1200x;
-        max-height: 400px;
+      /* Hero image */
+      .cm-image {
+        margin: 0;
         width: 100%;
+        max-height: 420px;
+        aspect-ratio: 16 / 7;
+        overflow: hidden;
+        border-radius: var(--radius-image);
+        background: var(--image-bg);
       }
 
-      :host .chefs-mode-hero img {
+      .cm-image img {
         width: 100%;
         height: 100%;
         object-fit: cover;
         display: block;
       }
 
-      :host .chefs-mode-main {
+      /* Header */
+      .cm-header {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .cm-title {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: var(--title-size);
+        font-weight: var(--title-weight);
+        line-height: var(--title-leading);
+        letter-spacing: var(--title-tracking);
+        text-transform: var(--title-case);
+        text-wrap: balance;
+      }
+
+      .cm-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 48px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .cm-meta li {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .cm-meta-value {
+        font-size: var(--meta-value-size);
+        line-height: 1.3;
+      }
+
+      /* Ingredients + method */
+      .cm-main {
         display: grid;
         grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: 80px;
       }
 
-      :host .chefs-mode-ingredients,
-      :host .chefs-mode-steps {
+      .cm-ingredients { grid-column: span 2; }
+      .cm-steps { grid-column: span 3; }
+
+      .cm-section-head {
         display: flex;
-        flex-direction: column;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 12px;
+        margin-bottom: 16px;
+        border-bottom: var(--border-w) solid var(--line);
       }
 
-      :host .chefs-mode-ingredients {
-        grid-column: span 2;
-      }
+      .cm-section-head h2 { color: var(--ink); }
+      .cm-count { font-variant-numeric: tabular-nums; }
 
-      :host .chefs-mode-steps {
-        grid-column: span 3;
-      }
-
-      :host .chefs-mode-ingredients h2,
-      :host .chefs-mode-steps h2 {
-        font-size: 13px;
-        letter-spacing: 0.2em;
-        font-weight: 400;
-        text-transform: uppercase;
-        margin: 0 0 10px;
-        color: rgba(255, 255, 255, 0.7);
-      }
-
-      :host .chefs-mode-ingredients ul,
-      :host .chefs-mode-steps ol {
+      .cm-ingredients ul,
+      .cm-steps ol {
         list-style: none;
         margin: 0;
         padding: 0;
-        font-size: 18px;
-        line-height: 1.5;
-        overflow: auto;
-        scrollbar-width: thin;
-        max-height: 100%;
       }
 
-      :host .chefs-mode-steps ol {
-        counter-reset: step-counter;
-      }
+      .cm-ingredients li { padding: 10px 0; }
 
-      :host .chefs-mode-ingredients li {
-        padding: 4px 0;
-      }
-
-      :host .chefs-mode-steps li {
-        counter-increment: step-counter;
-        padding: 4px 0 4px 36px;
-        position: relative;
-      }
-
-      :host .chefs-mode-steps li::before {
-        content: counter(step-counter) ".";
-        position: absolute;
-        left: 0;
-        top: 4px;
-        width: 32px;
-        text-align: right;
-        margin-right: 8px;
-        font-size: 18px;
-        color: #f5f5f5;
-        font-weight: 600;
-      }
-
-      :host .chefs-mode-ingredient {
+      .cm-ingredient {
         display: flex;
         align-items: flex-start;
-        gap: 16px;
+        gap: 14px;
         cursor: pointer;
         position: relative;
       }
 
-      :host .chefs-mode-ingredient input[type="checkbox"] {
+      .cm-ingredient input {
         position: absolute;
-        left: 0;
-        top: 2px;
-        width: 24px;
-        height: 24px;
-        margin: 0;
         opacity: 0;
-        cursor: pointer;
+        width: 1px;
+        height: 1px;
+        margin: 0;
       }
 
-      :host .chefs-mode-checkbox-icon {
-        width: 24px;
-        height: 24px;
-        border-radius: 50%;
-        border: 2px solid #e3e3e3;
-        background: transparent;
-        margin-top: 2px;
+      .cm-check {
         flex-shrink: 0;
-        box-sizing: border-box;
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        pointer-events: none;
+        width: 22px;
+        height: 22px;
+        margin-top: calc((1em * var(--body-leading) - 22px) / 2);
+        border: 2px solid var(--ink);
+        border-radius: var(--radius-check);
+        display: grid;
+        place-items: center;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
       }
 
-      :host .chefs-mode-ingredient input[type="checkbox"]:checked + .chefs-mode-checkbox-icon {
-        background: #ffffff;
-        border-color: #ffffff;
+      .cm-check svg {
+        width: 13px;
+        height: 13px;
+        color: var(--accent-ink);
+        opacity: 0;
+        transform: scale(0.6);
+        transition: opacity 0.15s ease, transform 0.15s ease;
       }
 
-      :host .chefs-mode-checkbox-check {
-        display: none;
-        align-items: center;
-        justify-content: center;
-        font-size: 20px;
-        color: #222222;
+      .cm-ingredient input:checked + .cm-check {
+        background: var(--accent);
+        border-color: var(--ink);
       }
 
-      :host .chefs-mode-ingredient input[type="checkbox"]:checked + .chefs-mode-checkbox-icon .chefs-mode-checkbox-check {
-        display: flex;
+      .cm-ingredient input:checked + .cm-check svg {
+        opacity: 1;
+        transform: scale(1);
       }
 
-      :host .chefs-mode-ingredient span:last-child {
-        flex: 1;
+      .cm-ingredient input:focus-visible + .cm-check {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
       }
 
-      :host .chefs-mode-empty {
-        font-size: 14px;
-        opacity: 0.65;
-        margin-top: 8px;
+      .cm-ingredient-text { flex: 1; transition: opacity 0.2s ease; }
+
+      .cm-ingredient input:checked ~ .cm-ingredient-text {
+        opacity: 0.5;
+        text-decoration: line-through;
+        text-decoration-thickness: 1px;
       }
+
+      .cm-step {
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr);
+        column-gap: 12px;
+        padding: 4px 0 22px;
+        cursor: pointer;
+        transition: opacity 0.2s ease;
+      }
+
+      .cm-step + .cm-step { padding-top: 22px; border-top: var(--border-w) solid var(--line); }
+      .cm-step p { margin: 0; }
+      .cm-step.is-done { opacity: 0.5; }
+      .cm-step.is-done p {
+        text-decoration: line-through;
+        text-decoration-thickness: 1px;
+      }
+
+      .cm-step-num {
+        font-family: var(--font-label);
+        font-weight: var(--num-weight);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+
+      .cm-empty { margin: 0; opacity: 0.7; }
 
       @media (max-width: 900px) {
-        :host .chefs-mode-main {
-          grid-template-columns: minmax(0, 1fr);
-          gap: 24px;
-        }
+        .cm-main { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+        .cm-ingredients, .cm-steps { grid-column: auto; }
       }
 
-      @media (max-width: 800px) {
-        :host .chefs-mode-shell {
-          padding: 16px 10px 16px;
-        }
+      @media (max-width: 600px) {
+        .cm-page { padding: 12px 16px 64px; gap: 32px; }
+        .cm-image { aspect-ratio: 4 / 3; }
+        .cm-meta { gap: 12px 28px; }
+        .cm-brand { display: none; }
+      }
 
-        :host .chefs-mode-card {
-          padding-inline: 8px;
-        }
-
-        :host .chefs-mode-hero-inner {
-          max-height: 220px;
-        }
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; }
       }
   `;
 
@@ -757,13 +775,25 @@
     return best?.src || null;
   }
 
+  function ensureFonts() {
+    // @font-face is ignored inside shadow roots, so fonts load from the page head.
+    if (document.getElementById(FONT_LINK_ID)) return;
+    const link = document.createElement("link");
+    link.id = FONT_LINK_ID;
+    link.rel = "stylesheet";
+    link.href = FONT_URL;
+    (document.head || document.documentElement).appendChild(link);
+  }
+
   function showOverlay(recipe) {
     removeOverlay();
+    ensureFonts();
 
     const root = document.createElement("div");
     root.id = OVERLAY_ID;
     root.setAttribute("aria-label", "Chef's Mode");
     root.setAttribute("role", "dialog");
+    root.setAttribute("aria-modal", "true");
 
     const shadow = root.attachShadow({ mode: "open" });
 
@@ -772,91 +802,84 @@
     shadow.appendChild(style);
 
     const meta = recipe.meta || {};
+    const metaItems = [
+      ["Serves", meta.servings],
+      ["Prep", meta.prepTime],
+      ["Cook", meta.cookTime],
+      ["Total", meta.totalTime]
+    ].filter(([, v]) => v);
+
+    const ingredients = recipe.ingredients || [];
+    const steps = recipe.steps || [];
+
+    const checkSvg = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>`;
 
     const innerHTML = `
-      <div class="chefs-mode-backdrop"></div>
-      <div class="chefs-mode-shell">
-        <div class="chefs-mode-card">
+      <div class="cm-app">
+        <div class="cm-page">
+          <div class="cm-topbar">
+            <p class="cm-brand">Chef's Mode</p>
+            <button type="button" class="cm-close" aria-label="Close Chef's Mode">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>
+            </button>
+          </div>
+
           ${
             recipe.image
-              ? `<div class="chefs-mode-hero">
-                  <div class="chefs-mode-hero-inner">
-                    <img src="${encodeURI(recipe.image)}" alt="Recipe image" />
-                  </div>
-                </div>`
+              ? `<figure class="cm-image"><img src="${encodeURI(recipe.image)}" alt="" /></figure>`
               : ""
           }
-          <header class="chefs-mode-header">
-            <div class="chefs-mode-title-block">
-              <h1 class="chefs-mode-title">${safeText(recipe.title || "Recipe")}</h1>
-              ${
-                meta && (meta.servings || meta.prepTime || meta.cookTime || meta.totalTime)
-                  ? `<div class="chefs-mode-meta">
-                      ${
-                        meta.servings
-                          ? `<div class="chefs-mode-meta-item">
-                               <span class="chefs-mode-meta-label">Serves</span>
-                               <span class="chefs-mode-meta-value">${safeText(meta.servings)}</span>
-                             </div>`
-                          : ""
-                      }
-                      ${
-                        meta.prepTime
-                          ? `<div class="chefs-mode-meta-item">
-                               <span class="chefs-mode-meta-label">Prep</span>
-                               <span class="chefs-mode-meta-value">${safeText(meta.prepTime)}</span>
-                             </div>`
-                          : ""
-                      }
-                      ${
-                        meta.cookTime
-                          ? `<div class="chefs-mode-meta-item">
-                               <span class="chefs-mode-meta-label">Cook</span>
-                               <span class="chefs-mode-meta-value">${safeText(meta.cookTime)}</span>
-                             </div>`
-                          : ""
-                      }
-                      ${
-                        meta.totalTime
-                          ? `<div class="chefs-mode-meta-item">
-                               <span class="chefs-mode-meta-label">Total</span>
-                               <span class="chefs-mode-meta-value">${safeText(meta.totalTime)}</span>
-                             </div>`
-                          : ""
-                      }
-                    </div>`
-                  : ""
-              }
-            </div>
-            <button class="chefs-mode-close" aria-label="Close Chef's Mode"><span class="chefs-mode-close-icon" aria-hidden="true">×</span></button>
+
+          <header class="cm-header">
+            <h1 class="cm-title">${safeText(recipe.title || "Recipe")}</h1>
+            ${
+              metaItems.length
+                ? `<ul class="cm-meta">${metaItems
+                    .map(
+                      ([label, value]) =>
+                        `<li><span class="cm-label">${label}</span><span class="cm-meta-value">${safeText(value)}</span></li>`
+                    )
+                    .join("")}</ul>`
+                : ""
+            }
           </header>
-          <main class="chefs-mode-main">
-            <section class="chefs-mode-ingredients">
-              <h2>INGREDIENTS</h2>
+
+
+          <main class="cm-main">
+            <section class="cm-ingredients" aria-labelledby="cm-ing-h">
+              <div class="cm-section-head">
+                <h2 id="cm-ing-h" class="cm-label">Ingredients</h2>
+                ${ingredients.length ? `<span class="cm-label cm-count">0/${ingredients.length}</span>` : ""}
+              </div>
               ${
-                recipe.ingredients && recipe.ingredients.length
-                  ? `<ul>${recipe.ingredients
+                ingredients.length
+                  ? `<ul>${ingredients
                       .map(
                         (i) =>
-                          `<li><label class="chefs-mode-ingredient"><input type="checkbox" /><span class="chefs-mode-checkbox-icon" aria-hidden="true"><span class="chefs-mode-checkbox-check">✓</span></span><span>${safeText(
-                            i
-                          )}</span></label></li>`
+                          `<li><label class="cm-ingredient"><input type="checkbox" /><span class="cm-check" aria-hidden="true">${checkSvg}</span><span class="cm-ingredient-text">${safeText(i)}</span></label></li>`
                       )
                       .join("")}</ul>`
-                  : `<div class="chefs-mode-empty">No ingredients detected.</div>`
+                  : `<p class="cm-empty">No ingredients detected.</p>`
               }
             </section>
-            <section class="chefs-mode-steps">
-              <h2>METHOD</h2>
+            <section class="cm-steps" aria-labelledby="cm-steps-h">
+              <div class="cm-section-head">
+                <h2 id="cm-steps-h" class="cm-label">Method</h2>
+                ${steps.length ? `<span class="cm-label cm-count">${steps.length} steps</span>` : ""}
+              </div>
               ${
-                recipe.steps && recipe.steps.length
-                  ? `<ol>${recipe.steps
-                      .map((s) => `<li>${safeText(s)}</li>`)
+                steps.length
+                  ? `<ol>${steps
+                      .map(
+                        (s, idx) =>
+                          `<li class="cm-step" tabindex="0"><span class="cm-step-num">${idx + 1}.</span><p>${safeText(s)}</p></li>`
+                      )
                       .join("")}</ol>`
-                  : `<div class="chefs-mode-empty">No steps detected.</div>`
+                  : `<p class="cm-empty">No steps detected.</p>`
               }
             </section>
           </main>
+
         </div>
       </div>
     `;
@@ -877,29 +900,46 @@
 
     document.documentElement.appendChild(root);
 
-    const close = shadow.querySelector(".chefs-mode-close");
-    if (close) {
-      close.addEventListener("click", () => {
-        removeOverlay();
-        chefsModeActive = false;
-      });
-    }
-
-    const onKey = (event) => {
-      if (event.key === "Escape") {
-        removeOverlay();
-        chefsModeActive = false;
-        document.removeEventListener("keydown", onKey, true);
-      }
+    const close = () => {
+      removeOverlay();
+      chefsModeActive = false;
+      document.removeEventListener("keydown", onKey, true);
     };
-    document.addEventListener("keydown", onKey, true);
 
-    shadow.addEventListener("click", (event) => {
-      if (event.target.classList.contains("chefs-mode-backdrop")) {
-        removeOverlay();
-        chefsModeActive = false;
-      }
+    shadow.querySelector(".cm-close")?.addEventListener("click", close);
+
+    const count = shadow.querySelector(".cm-ingredients .cm-count");
+    const checkboxes = shadow.querySelectorAll(".cm-ingredient input");
+    checkboxes.forEach((cb) =>
+      cb.addEventListener("change", () => {
+        if (count) {
+          const done = Array.from(checkboxes).filter((c) => c.checked).length;
+          count.textContent = `${done}/${checkboxes.length}`;
+        }
+      })
+    );
+
+    shadow.querySelectorAll(".cm-step").forEach((step) => {
+      const toggle = () => step.classList.toggle("is-done");
+      step.addEventListener("click", toggle);
+      step.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggle();
+        }
+      });
     });
+
+    function onKey(event) {
+      if (!document.getElementById(OVERLAY_ID)) {
+        document.removeEventListener("keydown", onKey, true);
+        return;
+      }
+      if (event.key === "Escape") {
+        close();
+      }
+    }
+    document.addEventListener("keydown", onKey, true);
   }
 
   function removeOverlay() {
