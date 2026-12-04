@@ -1,1072 +1,1557 @@
+// Chef's Mode content script.
+//
+// Injected on demand by background.js each time the toolbar button (or the
+// keyboard shortcut) is used, and toggles the overlay. Each injection takes
+// over from the previous one (keeping ticked items), so a reloaded or updated
+// extension always runs its latest code without refreshing the page.
 (() => {
-  const OVERLAY_ID = "chefs-mode-overlay-root";
-  let chefsModeActive = false;
-  let previousHtmlOverflow = "";
-  let previousBodyOverflow = "";
+  const ROOT_TAG = "chefs-mode-root";
+  const MIN_SCALE = 0.8;
+  const MAX_SCALE = 1.8;
+  const SCALE_STEP = 0.1;
 
-  const FONT_LINK_ID = "chefs-mode-fonts";
-  const FONT_URL =
-    "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap";
+  const existing = window.__chefsMode;
+  const wasOpen = !!document.querySelector(ROOT_TAG);
+  let carried = null;
+  if (existing) {
+    try {
+      carried = typeof existing.getState === "function" ? existing.getState() : null;
+      existing.close();
+    } catch {}
+  }
+  document.querySelectorAll(ROOT_TAG).forEach((el) => el.remove());
 
-  const CHEFS_MODE_STYLES = `
-      :host {
-        all: initial;
-        position: fixed;
-        inset: 0;
-        z-index: 2147483647;
-      }
+  const state = {
+    active: false,
+    url: carried?.url ?? null,
+    shape: carried?.shape ?? null,
+    recipe: null,
+    checkedIngredients: new Set(carried?.checkedIngredients || []),
+    doneSteps: new Set(carried?.doneSteps || []),
+    scale: carried?.scale ?? 1,
+    wakeLock: null,
+    previousFocus: null,
+    previousHtmlOverflow: "",
+    previousBodyOverflow: "",
+    root: null,
+    shadow: null
+  };
 
-      *, *::before, *::after { box-sizing: border-box; }
+  /* ------------------------------------------------------------------ */
+  /* Text helpers                                                        */
+  /* ------------------------------------------------------------------ */
 
-      /* =========================================================
-         Design tokens
-         ========================================================= */
+  const parser = new DOMParser();
 
-      /* Type + shape: light grotesk, lowercase labels,
-         square corners */
-      .cm-app {
-        --font-display: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
-        --font-body: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
-        --font-label: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
-
-        --title-size: clamp(40px, 5.6vw, 76px);
-        --title-weight: 400;
-        --title-leading: 0.98;
-        --title-tracking: -0.04em;
-        --title-case: lowercase;
-
-        --label-size: 16px;
-        --label-weight: 400;
-        --label-tracking: 0;
-        --label-case: lowercase;
-
-        --meta-value-size: 16px;
-        --body-size: 19px;
-        --body-leading: 1.4;
-        --num-weight: 400;
-
-        --radius-image: 0;
-        --radius-check: 0;
-                --border-w: 1px;
-      }
-
-      /* Colors: warm cream background, tomato-red text */
-      .cm-app {
-        --bg: #fbf1ea;
-        --ink: #c23a1c;
-        --muted: rgba(194, 58, 28, 0.7);
-        --line: rgba(194, 58, 28, 0.28);
-        --accent: #c23a1c;
-        --accent-ink: #fbf1ea;
-        --image-bg: rgba(194, 58, 28, 0.08);
-      }
-
-      /* =========================================================
-         Layout
-         ========================================================= */
-      .cm-app {
-        position: fixed;
-        inset: 0;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        background: var(--bg);
-        color: var(--ink);
-        font-family: var(--font-body);
-        font-size: var(--body-size);
-        line-height: var(--body-leading);
-        -webkit-font-smoothing: antialiased;
-        transition: background-color 0.3s ease, color 0.3s ease;
-      }
-
-      .cm-page {
-        width: 100%;
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 20px 24px 96px;
-        display: flex;
-        flex-direction: column;
-        gap: 48px;
-      }
-
-      /* Top bar */
-      .cm-topbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-      }
-
-      .cm-brand,
-      .cm-label {
-        margin: 0;
-        font-family: var(--font-label);
-        font-size: var(--label-size);
-        font-weight: var(--label-weight);
-        letter-spacing: var(--label-tracking);
-        text-transform: var(--label-case);
-      }
-
-      .cm-label { color: var(--muted); }
-
-      .cm-close:focus-visible {
-        outline: 2px solid var(--ink);
-        outline-offset: 2px;
-      }
-
-      .cm-close {
-        all: unset;
-        cursor: pointer;
-        width: 40px;
-        height: 40px;
-        display: grid;
-        place-items: center;
-        color: var(--ink);
-        transition: transform 0.15s ease;
-      }
-
-      .cm-close:hover { transform: rotate(90deg); }
-      .cm-close svg { width: 20px; height: 20px; }
-
-      /* Hero image */
-      .cm-image {
-        margin: 0;
-        width: 100%;
-        max-height: 420px;
-        aspect-ratio: 16 / 7;
-        overflow: hidden;
-        border-radius: var(--radius-image);
-        background: var(--image-bg);
-      }
-
-      .cm-image img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        display: block;
-      }
-
-      /* Header */
-      .cm-header {
-        display: flex;
-        flex-direction: column;
-        gap: 20px;
-      }
-
-      .cm-title {
-        margin: 0;
-        font-family: var(--font-display);
-        font-size: var(--title-size);
-        font-weight: var(--title-weight);
-        line-height: var(--title-leading);
-        letter-spacing: var(--title-tracking);
-        text-transform: var(--title-case);
-        text-wrap: balance;
-      }
-
-      .cm-meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px 48px;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .cm-meta li {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-
-      .cm-meta-value {
-        font-size: var(--meta-value-size);
-        line-height: 1.3;
-      }
-
-      /* Ingredients + method */
-      .cm-main {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: 80px;
-      }
-
-      .cm-ingredients { grid-column: span 2; }
-      .cm-steps { grid-column: span 3; }
-
-      .cm-section-head {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 12px;
-        padding-bottom: 12px;
-        margin-bottom: 16px;
-        border-bottom: var(--border-w) solid var(--line);
-      }
-
-      .cm-section-head h2 { color: var(--ink); }
-      .cm-count { font-variant-numeric: tabular-nums; }
-
-      .cm-ingredients ul,
-      .cm-steps ol {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-      }
-
-      .cm-ingredients li { padding: 10px 0; }
-
-      .cm-ingredient {
-        display: flex;
-        align-items: flex-start;
-        gap: 14px;
-        cursor: pointer;
-        position: relative;
-      }
-
-      .cm-ingredient input {
-        position: absolute;
-        opacity: 0;
-        width: 1px;
-        height: 1px;
-        margin: 0;
-      }
-
-      .cm-check {
-        flex-shrink: 0;
-        width: 22px;
-        height: 22px;
-        margin-top: calc((1em * var(--body-leading) - 22px) / 2);
-        border: 2px solid var(--ink);
-        border-radius: var(--radius-check);
-        display: grid;
-        place-items: center;
-        transition: background-color 0.15s ease, border-color 0.15s ease;
-      }
-
-      .cm-check svg {
-        width: 13px;
-        height: 13px;
-        color: var(--accent-ink);
-        opacity: 0;
-        transform: scale(0.6);
-        transition: opacity 0.15s ease, transform 0.15s ease;
-      }
-
-      .cm-ingredient input:checked + .cm-check {
-        background: var(--accent);
-        border-color: var(--ink);
-      }
-
-      .cm-ingredient input:checked + .cm-check svg {
-        opacity: 1;
-        transform: scale(1);
-      }
-
-      .cm-ingredient input:focus-visible + .cm-check {
-        outline: 2px solid var(--ink);
-        outline-offset: 2px;
-      }
-
-      .cm-ingredient-text { flex: 1; transition: opacity 0.2s ease; }
-
-      .cm-ingredient input:checked ~ .cm-ingredient-text {
-        opacity: 0.5;
-        text-decoration: line-through;
-        text-decoration-thickness: 1px;
-      }
-
-      .cm-step {
-        display: grid;
-        grid-template-columns: 32px minmax(0, 1fr);
-        column-gap: 12px;
-        padding: 4px 0 22px;
-        cursor: pointer;
-        transition: opacity 0.2s ease;
-      }
-
-      .cm-step + .cm-step { padding-top: 22px; border-top: var(--border-w) solid var(--line); }
-      .cm-step p { margin: 0; }
-      .cm-step.is-done { opacity: 0.5; }
-      .cm-step.is-done p {
-        text-decoration: line-through;
-        text-decoration-thickness: 1px;
-      }
-
-      .cm-step-num {
-        font-family: var(--font-label);
-        font-weight: var(--num-weight);
-        font-variant-numeric: tabular-nums;
-        text-align: right;
-      }
-
-      .cm-empty { margin: 0; opacity: 0.7; }
-
-      @media (max-width: 900px) {
-        .cm-main { grid-template-columns: minmax(0, 1fr); gap: 40px; }
-        .cm-ingredients, .cm-steps { grid-column: auto; }
-      }
-
-      @media (max-width: 600px) {
-        .cm-page { padding: 12px 16px 64px; gap: 32px; }
-        .cm-image { aspect-ratio: 4 / 3; }
-        .cm-meta { gap: 12px 28px; }
-        .cm-brand { display: none; }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        * { transition: none !important; }
-      }
-  `;
-
-  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-    if (message && message.type === "TOGGLE_CHEFS_MODE") {
-      if (!chefsModeActive) {
-        const recipe = extractRecipe();
-        showOverlay(recipe);
-        chefsModeActive = true;
-        sendResponse({ status: "shown" });
-      } else {
-        removeOverlay();
-        chefsModeActive = false;
-        sendResponse({ status: "hidden" });
-      }
+  // Decode entities and strip tags from a string that may contain HTML.
+  // DOMParser documents are inert: no scripts run and no images load.
+  function cleanText(value) {
+    if (value == null) return "";
+    let text = String(value);
+    // Some sites double-encode entities (e.g. "&amp;#39;"), so decode twice.
+    for (let i = 0; i < 2 && /[&<]/.test(text); i++) {
+      text = parser.parseFromString(text, "text/html").body.textContent || "";
     }
-    // Keep the message channel open if we use async in the future
-    return true;
-  });
+    return text.replace(/\s+/g, " ").trim();
+  }
+
+  // Like cleanText, but keeps paragraph / list-item / <br> boundaries as
+  // separate lines so a single HTML blob becomes multiple steps.
+  function splitIntoLines(value) {
+    const withBreaks = String(value).replace(/<\s*(br|\/p|\/li|\/div)\b[^>]*>/gi, "\n");
+    return withBreaks
+      .split(/\r?\n+/)
+      .map(cleanText)
+      .filter(Boolean);
+  }
+
+  function textOf(el) {
+    return (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+  }
+
+  // Remove leading "1.", "2)", "Step 3:" since steps are numbered by the UI.
+  function stripStepNumber(text) {
+    return text.replace(/^\s*(?:step\s*)?\d+\s*[.):-]\s+/i, "").trim();
+  }
+
+  function resolveUrl(url) {
+    if (!url || typeof url !== "string") return null;
+    try {
+      const resolved = new URL(url.trim(), location.href);
+      if (resolved.protocol === "https:" || resolved.protocol === "http:") return resolved.href;
+      if (resolved.protocol === "data:" && /^data:image\//i.test(url.trim())) return resolved.href;
+    } catch {}
+    return null;
+  }
+
+  function uniq(list) {
+    return Array.from(new Set(list));
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Extraction: Schema.org JSON-LD                                      */
+  /* ------------------------------------------------------------------ */
+
+  // Section headings, most specific first (EN / PT / ES).
+  const INGREDIENT_TERMS = ["ingredients", "ingredientes", "ingredient", "ingrediente"];
+  const STEP_TERMS = [
+    "modo de preparo",
+    "modo de preparação",
+    "como fazer",
+    "como preparar",
+    "instructions",
+    "instruções",
+    "directions",
+    "method",
+    "preparation",
+    "preparação",
+    "preparación",
+    "preparo",
+    "procedimiento",
+    "procedure",
+    "pasos",
+    "steps"
+  ];
 
   function extractRecipe() {
-    const fromSchema = trySchemaOrgRecipe();
-    if (fromSchema) {
-      fromSchema.title = toTitleCase(fromSchema.title || "Recipe");
-      return fromSchema;
-    }
+    return trySchemaOrgRecipe() || tryMicrodataRecipe() || extractWithHeuristics();
+  }
 
-    const ingredients = extractIngredientsFallback();
-    const steps = extractStepsFallback();
-    const image = findMainImageFallback();
-    const rawTitle = document.querySelector("h1")?.innerText?.trim() || document.title || "Recipe";
+  function singleGroup(items) {
+    return items.length ? [{ name: null, items }] : [];
+  }
+
+  function isRecipeType(type) {
+    const types = Array.isArray(type) ? type : [type];
+    return types.some((t) => typeof t === "string" && /(^|[:/])Recipe$/i.test(t));
+  }
+
+  // Walk any JSON-LD shape (arrays, @graph, mainEntity, nested objects)
+  // and return the first Recipe node.
+  function findRecipeNode(value, depth = 0) {
+    if (!value || typeof value !== "object" || depth > 8) return null;
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        const found = findRecipeNode(item, depth + 1);
+        if (found) return found;
+      }
+      return null;
+    }
+    if (isRecipeType(value["@type"])) return value;
+    for (const key of ["@graph", "mainEntity", "mainEntityOfPage", "itemListElement", "item"]) {
+      const found = findRecipeNode(value[key], depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function trySchemaOrgRecipe() {
+    const scripts = document.querySelectorAll('script[type="application/ld+json"]');
+    for (const script of scripts) {
+      let json;
+      try {
+        json = JSON.parse(script.textContent || "null");
+      } catch {
+        continue;
+      }
+      const node = findRecipeNode(json);
+      if (!node) continue;
+
+      const ingredients = uniq(
+        []
+          .concat(node.recipeIngredient || node.ingredients || [])
+          .map((i) => cleanText(typeof i === "string" ? i : i && (i.text || i.name)))
+          .filter(Boolean)
+      );
+      const stepGroups = parseInstructions(node.recipeInstructions);
+
+      // Some pages ship a Recipe node with no usable content; keep looking.
+      if (!ingredients.length && !stepGroups.length) continue;
+
+      return {
+        title: cleanText(node.name) || pageTitle(),
+        ingredientGroups: singleGroup(ingredients),
+        stepGroups,
+        image: imageFromSchema(node.image) || findMainImageFallback(),
+        meta: extractMetaFromSchema(node)
+      };
+    }
+    return null;
+  }
+
+  // Returns [{ name: string|null, steps: string[] }]. Handles plain strings,
+  // HTML strings, HowToStep, HowToSection (with nested itemListElement) and
+  // arbitrarily nested arrays.
+  function parseInstructions(instructions) {
+    const groups = [];
+    let current = { name: null, steps: [] };
+
+    const pushStep = (text) => {
+      const cleaned = stripStepNumber(cleanText(text));
+      if (cleaned) current.steps.push(cleaned);
+    };
+
+    const flush = () => {
+      if (current.steps.length) groups.push(current);
+      current = { name: null, steps: [] };
+    };
+
+    const walk = (item) => {
+      if (!item) return;
+      if (typeof item === "string") {
+        splitIntoLines(item).forEach(pushStep);
+        return;
+      }
+      if (Array.isArray(item)) {
+        item.forEach(walk);
+        return;
+      }
+      if (typeof item !== "object") return;
+
+      const types = [].concat(item["@type"] || []);
+      const isSection =
+        types.includes("HowToSection") ||
+        (Array.isArray(item.itemListElement) && typeof item.text !== "string");
+
+      if (isSection) {
+        flush();
+        current.name = cleanText(item.name) || null;
+        walk(item.itemListElement);
+        flush();
+        return;
+      }
+
+      const text = item.text || item.description || item.name;
+      if (typeof text === "string") {
+        // A HowToStep's text may itself contain several HTML paragraphs.
+        splitIntoLines(text).forEach(pushStep);
+      }
+    };
+
+    walk(instructions);
+    flush();
+    return groups;
+  }
+
+  function imageFromSchema(image) {
+    if (!image) return null;
+    if (typeof image === "string") return resolveUrl(image);
+    if (Array.isArray(image)) {
+      for (const candidate of image) {
+        const url = imageFromSchema(candidate);
+        if (url) return url;
+      }
+      return null;
+    }
+    if (typeof image === "object") {
+      return resolveUrl(image.url) || resolveUrl(image.contentUrl) || null;
+    }
+    return null;
+  }
+
+  function extractMetaFromSchema(node) {
+    return {
+      servings: formatYield(node.recipeYield ?? node.yield),
+      prepTime: formatDuration(node.prepTime),
+      cookTime: formatDuration(node.cookTime),
+      totalTime: formatDuration(node.totalTime)
+    };
+  }
+
+  function formatYield(value) {
+    if (value == null || value === "") return "";
+    const values = (Array.isArray(value) ? value : [value]).map((v) => cleanText(v)).filter(Boolean);
+    if (!values.length) return "";
+    // Prefer a descriptive value ("4 servings") over a bare number ("4").
+    return values.find((v) => /[a-z]/i.test(v)) || values[0];
+  }
+
+  // ISO 8601 durations like "PT1H30M", "P0DT0H45M", "PT90M".
+  function formatDuration(value) {
+    if (!value) return "";
+    const str = String(value).trim();
+    const match = str.match(
+      /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i
+    );
+    if (!match) return cleanText(str);
+
+    const [, d = 0, h = 0, m = 0, s = 0] = match;
+    const totalMinutes = Math.round(Number(d) * 1440 + Number(h) * 60 + Number(m) + Number(s) / 60);
+    if (!totalMinutes) return "";
+
+    const days = Math.floor(totalMinutes / 1440);
+    const hours = Math.floor((totalMinutes % 1440) / 60);
+    const mins = totalMinutes % 60;
+    const parts = [];
+    if (days) parts.push(`${days} day${days > 1 ? "s" : ""}`);
+    if (hours) parts.push(`${hours} hr${hours > 1 ? "s" : ""}`);
+    if (mins) parts.push(`${mins} min`);
+    return parts.join(" ");
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Extraction: microdata (itemprop attributes in the HTML)             */
+  /* ------------------------------------------------------------------ */
+
+  const INGREDIENT_SELECTOR = "[itemprop='recipeIngredient'], [itemprop='ingredients']";
+  const STEP_SELECTOR = "[itemprop='recipeInstructions']";
+
+  function recipeScope() {
+    return document.querySelector("[itemscope][itemtype*='schema.org/Recipe']");
+  }
+
+  // A property that belongs to the Recipe itself, not to a nested item
+  // (e.g. the author's or the video's "name").
+  function ownProp(scope, prop) {
+    if (!scope) return null;
+    return (
+      Array.from(scope.querySelectorAll(`[itemprop='${prop}']`)).find(
+        (el) => el.parentElement && el.parentElement.closest("[itemscope]") === scope
+      ) || null
+    );
+  }
+
+  function propValue(el) {
+    if (!el) return "";
+    return cleanText(el.getAttribute("content")) || textOf(el);
+  }
+
+  // e.g. <span itemprop="recipeYield" content="5"><b>5</b> pessoas</span>:
+  // formatYield prefers the descriptive "5 pessoas".
+  function yieldValues() {
+    const el = document.querySelector("[itemprop='recipeYield'], [itemprop='yield']");
+    return el ? [textOf(el), el.getAttribute("content")] : "";
+  }
+
+  function tryMicrodataRecipe() {
+    const ingredientGroups = groupBySubheading(INGREDIENT_SELECTOR, (el) => {
+      const lis = el.querySelectorAll("li");
+      return lis.length ? Array.from(lis).map(textOf) : [propValue(el)];
+    });
+    let stepGroups = groupBySubheading(STEP_SELECTOR, stepTextsFrom).map((g) => ({
+      name: g.name,
+      steps: g.items
+    }));
+    if (!ingredientGroups.length && !stepGroups.length) return null;
+
+    if (!stepGroups.length) {
+      const steps = extractStepsFallback();
+      stepGroups = steps.length ? [{ name: null, steps }] : [];
+    }
+    const ingredients = ingredientGroups.length ? ingredientGroups : singleGroup(extractIngredientsFallback());
 
     return {
-      title: toTitleCase(rawTitle),
-      ingredients,
-      steps,
-      image,
+      title: pageTitle(),
+      ingredientGroups: ingredients,
+      stepGroups,
+      image: microdataImage() || findMainImageFallback(),
       meta: extractMetaFallback()
     };
   }
 
-  function trySchemaOrgRecipe() {
-    try {
-      const scripts = Array.from(
-        document.querySelectorAll('script[type="application/ld+json"]')
-      );
+  function isGenericHeading(text) {
+    const t = text.toLowerCase().replace(/[:\s]+$/, "");
+    return INGREDIENT_TERMS.includes(t) || STEP_TERMS.includes(t);
+  }
 
-      for (const script of scripts) {
-        let json;
-        try {
-          json = JSON.parse(script.textContent || "{}");
-        } catch {
-          continue;
+  // Collect the elements matching `selector` in document order, grouped
+  // under the nearest preceding sub-heading. This keeps pages that bundle
+  // several recipes (a main dish plus its sides) apart, and doesn't drop an
+  // ingredient that appears in more than one of them.
+  function groupBySubheading(selector, toTexts) {
+    const groups = [];
+    let name = null;
+    let current = null;
+
+    for (const el of document.querySelectorAll(`h2, h3, h4, ${selector}`)) {
+      if (!el.matches(selector)) {
+        if (el.closest("nav, footer, aside, [role='navigation']")) continue;
+        const text = textOf(el);
+        if (text && text.length < 80 && !isGenericHeading(text)) {
+          name = text;
+          current = null;
         }
-
-        const candidates = Array.isArray(json) ? json : [json];
-        for (const node of candidates) {
-          if (!node) continue;
-          const type = node["@type"] || node.type;
-
-          if (
-            type === "Recipe" ||
-            (Array.isArray(type) && type.includes("Recipe"))
-          ) {
-            const title =
-              node.name ||
-              document.querySelector("h1")?.innerText?.trim() ||
-              document.title ||
-              "Recipe";
-
-            let ingredients = [];
-            if (Array.isArray(node.recipeIngredient)) {
-              ingredients = node.recipeIngredient.map((i) =>
-                typeof i === "string" ? i.trim() : ""
-              ).filter(Boolean);
-            }
-
-            let steps = [];
-            if (Array.isArray(node.recipeInstructions)) {
-              for (const step of node.recipeInstructions) {
-                if (typeof step === "string") {
-                  steps.push(step.trim());
-                } else if (step && typeof step === "object") {
-                  if (typeof step.text === "string") {
-                    steps.push(step.text.trim());
-                  } else if (Array.isArray(step.itemListElement)) {
-                    step.itemListElement.forEach((s) => {
-                      if (typeof s === "string") {
-                        steps.push(s.trim());
-                      } else if (s && typeof s === "object" && typeof s.text === "string") {
-                        steps.push(s.text.trim());
-                      }
-                    });
-                  }
-                }
-              }
-            } else if (typeof node.recipeInstructions === "string") {
-              steps = node.recipeInstructions
-                .split(/\r?\n+/)
-                .map((s) => s.trim())
-                .filter(Boolean);
-            }
-
-            let imageUrl = null;
-            if (typeof node.image === "string") {
-              imageUrl = node.image;
-            } else if (Array.isArray(node.image) && node.image.length > 0) {
-              imageUrl =
-                typeof node.image[0] === "string"
-                  ? node.image[0]
-                  : node.image[0].url || null;
-            } else if (node.image && typeof node.image === "object") {
-              imageUrl = node.image.url || null;
-            }
-
-            const meta = extractMetaFromSchema(node);
-
-            return {
-              title,
-              ingredients,
-              steps,
-              image: imageUrl,
-              meta
-            };
-          }
-        }
+        continue;
       }
-    } catch {
-      // Ignore schema extraction failures; we'll fall back to heuristics.
+      // Both a container and its items may be marked up; use the outermost.
+      if (el.parentElement && el.parentElement.closest(selector)) continue;
+
+      const texts = toTexts(el).filter(Boolean);
+      if (!texts.length) continue;
+      if (!current) {
+        current = { name, items: [] };
+        groups.push(current);
+      }
+      current.items.push(...texts);
     }
 
+    for (const group of groups) group.items = uniq(group.items);
+    // A lone group's heading is usually just the recipe title.
+    if (groups.length === 1) groups[0].name = null;
+    return groups;
+  }
+
+  // Text of one step, skipping a leading element that only holds the step
+  // number (e.g. <span class="index">1</span>).
+  function stepTextOf(el) {
+    let text = textOf(el);
+    const first = el.firstElementChild;
+    const firstText = first ? textOf(first) : "";
+    if (/^\d+[.)]?$/.test(firstText) && text.startsWith(firstText)) {
+      text = text.slice(firstText.length);
+    }
+    return text.trim();
+  }
+
+  function stepTextsFrom(el) {
+    const parts = Array.from(el.querySelectorAll("li, p")).filter((p) => !p.querySelector("li, p"));
+    let lines;
+    if (parts.length) {
+      lines = parts.map(stepTextOf);
+    } else {
+      const split = (el.innerText || el.textContent || "").split(/\r?\n+/);
+      lines = split.filter((l) => l.trim()).length > 1 ? split : [stepTextOf(el)];
+    }
+    return lines
+      .map((t) => stripStepNumber(t.replace(/\s+/g, " ").trim()))
+      .filter((t) => t && !/^\d+[.)]?$/.test(t));
+  }
+
+  function microdataImage() {
+    const el = ownProp(recipeScope(), "image");
+    if (!el) return null;
+    if (el instanceof HTMLImageElement) return imageSource(el);
+    const direct = resolveUrl(el.getAttribute("content")) || resolveUrl(el.getAttribute("href"));
+    if (direct) return direct;
+    // <span itemprop="image" itemscope itemtype="ImageObject"><meta itemprop="url" …>
+    const inner = el.querySelector("[itemprop='url'], [itemprop='contentUrl'], img");
+    if (inner) {
+      return inner instanceof HTMLImageElement
+        ? imageSource(inner)
+        : resolveUrl(inner.getAttribute("content") || inner.getAttribute("href"));
+    }
     return null;
   }
 
-  function extractIngredientsFallback() {
-    const ingredients = new Set();
+  /* ------------------------------------------------------------------ */
+  /* Extraction: heuristics fallback                                     */
+  /* ------------------------------------------------------------------ */
 
-    // Common microdata / schema usage
-    document
-      .querySelectorAll("[itemprop='recipeIngredient'], [itemprop='ingredients']")
-      .forEach((el) => {
-        const text = el.innerText || el.textContent || "";
-        if (text.trim()) ingredients.add(text.trim());
-      });
-
-    if (ingredients.size > 0) {
-      return Array.from(ingredients);
-    }
-
-    // Heading-based heuristic: multiple languages
-    const ingredientTerms = ["ingredients", "ingredientes", "ingredient", "ingrediente"];
-    let heading = null;
-    for (const term of ingredientTerms) {
-      heading = findHeadingLike(term);
-      if (heading) break;
-    }
-    if (heading) {
-      collectIngredientsFromHeading(heading, ingredients);
-    }
-
-    // Class-based fallback for ingredients
-    if (ingredients.size === 0) {
-      const ingSelectors = [
-        "[class*='ingredient'] li",
-        "[class*='ingrediente'] li",
-        ".recipe-ingredients li",
-        "[data-testid*='ingredient'] li"
-      ];
-      for (const sel of ingSelectors) {
-        try {
-          document.querySelectorAll(sel).forEach((el) => {
-            const text = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
-            if (text.length > 2) ingredients.add(text);
-          });
-          if (ingredients.size > 0) break;
-        } catch (_) {}
-      }
-    }
-
-    // Last resort: longest ul in main content (ingredients are often in ul, steps in ol)
-    if (ingredients.size === 0) {
-      const main = document.querySelector("main, [role='main'], article, .content, #content");
-      const root = main || document.body;
-      const uls = root.querySelectorAll("ul");
-      let best = [];
-      for (const ul of uls) {
-        if (ul.closest("nav, footer, header, [role='navigation']")) continue;
-        const items = Array.from(ul.querySelectorAll(":scope > li"))
-          .map((li) => (li.innerText || li.textContent || "").replace(/\s+/g, " ").trim())
-          .filter((t) => t.length > 3 && t.length < 300);
-        if (items.length >= 2 && items.length > best.length) best = items;
-      }
-      best.forEach((t) => ingredients.add(t));
-    }
-
-    return Array.from(ingredients);
+  function pageTitle() {
+    const h1 = document.querySelector("h1");
+    return (
+      propValue(ownProp(recipeScope(), "name")) ||
+      (h1 && textOf(h1)) ||
+      cleanText(document.querySelector("meta[property='og:title']")?.content) ||
+      document.title ||
+      "Recipe"
+    );
   }
 
-  function collectIngredientsFromHeading(heading, ingredients) {
-    let cur = heading.nextElementSibling;
-    let seen = 0;
-    while (cur && seen < 15) {
-      if (cur.matches("ul, ol")) {
-        cur.querySelectorAll("li").forEach((li) => {
-          const text = (li.innerText || li.textContent || "").replace(/\s+/g, " ").trim();
-          if (text) ingredients.add(text);
-        });
-        return;
-      }
-      const list = cur.querySelector("ul, ol");
-      if (list) {
-        list.querySelectorAll("li").forEach((li) => {
-          const text = (li.innerText || li.textContent || "").replace(/\s+/g, " ").trim();
-          if (text) ingredients.add(text);
-        });
-        return;
-      }
-      cur = cur.nextElementSibling;
-      seen++;
+  function extractWithHeuristics() {
+    const steps = extractStepsFallback();
+    return {
+      title: pageTitle(),
+      ingredientGroups: singleGroup(extractIngredientsFallback()),
+      stepGroups: steps.length ? [{ name: null, steps }] : [],
+      image: findMainImageFallback(),
+      meta: extractMetaFallback()
+    };
+  }
+
+  function listItems(list, minLength = 1) {
+    return Array.from(list.querySelectorAll("li"))
+      .map(textOf)
+      .filter((t) => t.length >= minLength);
+  }
+
+  function extractIngredientsFallback() {
+    let items;
+
+    // Heading-based heuristic (EN / PT / ES)
+    const heading = findHeadingLike(INGREDIENT_TERMS);
+    if (heading) {
+      items = collectListAfterHeading(heading, { prefer: "ul", minLength: 2 });
+      if (items.length) return uniq(items);
     }
-    // No list in next siblings: look in same section/container (prefer ul for ingredients)
-    const container = heading.closest("section, article, div[class]");
-    if (container) {
-      const list = container.querySelector("ul") || container.querySelector("ol");
-      if (list && !list.contains(heading)) {
-        list.querySelectorAll("li").forEach((li) => {
-          const text = (li.innerText || li.textContent || "").replace(/\s+/g, " ").trim();
-          if (text.length > 2) ingredients.add(text);
-        });
-      }
+
+    // Class-based selectors
+    const selectors = [
+      "[class*='ingredient'] li",
+      "[class*='ingrediente'] li",
+      ".recipe-ingredients li",
+      "[data-testid*='ingredient'] li"
+    ];
+    for (const sel of selectors) {
+      items = Array.from(document.querySelectorAll(sel))
+        .map(textOf)
+        .filter((t) => t.length > 2);
+      if (items.length) return uniq(items);
     }
+
+    // Last resort: the longest <ul> in the main content area
+    const root = document.querySelector("main, [role='main'], article, .content, #content") || document.body;
+    let best = [];
+    for (const ul of root.querySelectorAll("ul")) {
+      if (ul.closest("nav, footer, header, aside, [role='navigation']")) continue;
+      const lis = Array.from(ul.querySelectorAll(":scope > li"))
+        .map(textOf)
+        .filter((t) => t.length > 3 && t.length < 300);
+      if (lis.length >= 2 && lis.length > best.length) best = lis;
+    }
+    return uniq(best);
   }
 
   function extractStepsFallback() {
-    const steps = new Set();
+    const finish = (list) => uniq(list.map(stripStepNumber).filter(Boolean));
 
-    // Common microdata / schema usage
-    document
-      .querySelectorAll(
-        "[itemprop='recipeInstructions'] li, [itemprop='recipeInstructions'] p"
-      )
-      .forEach((el) => {
-        const text = el.innerText || el.textContent || "";
-        const cleaned = text.replace(/\s+/g, " ").trim();
-        if (cleaned) steps.add(cleaned);
+    let steps;
+
+    // Heading-based heuristic (EN / PT / ES)
+    const heading = findHeadingLike(STEP_TERMS);
+    if (heading) {
+      steps = collectListAfterHeading(heading, { prefer: "ol", minLength: 16, includeParagraphs: true });
+      if (steps.length) return finish(steps);
+    }
+
+    // Class-based selectors
+    const selectors = [
+      "[class*='instruction'] li",
+      "[class*='instruction'] p",
+      "[class*='direction'] li",
+      "[class*='preparo'] li",
+      "[class*='method'] li",
+      "[class*='pasos'] li",
+      "[class*='step'] li",
+      "[data-testid*='instruction'] li"
+    ];
+    for (const sel of selectors) {
+      steps = Array.from(document.querySelectorAll(sel))
+        .map(textOf)
+        .filter((t) => t.length > 15);
+      if (steps.length) return finish(steps);
+    }
+
+    // Numbered lines inside one block ("1. Do this.\n2. Do that.")
+    for (const block of document.querySelectorAll("p, div[class*='content'], div[class*='recipe'], section, article")) {
+      const text = (block.innerText || "").trim();
+      if (text.length < 80) continue;
+      const parts = text
+        .split(/\n\s*\d+[.)]\s+/)
+        .map((p) => p.replace(/\s+/g, " ").trim())
+        .filter((p) => p.length > 20);
+      if (parts.length >= 2) return finish(parts);
+    }
+
+    // Last resort: the longest <ol> on the page
+    let best = [];
+    for (const ol of document.querySelectorAll("ol")) {
+      if (ol.closest("nav, footer, header, aside")) continue;
+      const lis = Array.from(ol.querySelectorAll(":scope > li"))
+        .map(textOf)
+        .filter((t) => t.length > 20);
+      if (lis.length >= 2 && lis.length > best.length) best = lis;
+    }
+    return finish(best);
+  }
+
+  // Find the first heading-like element whose text is (or starts with) one
+  // of the terms. Terms are tried in order, so put the most specific first.
+  function findHeadingLike(terms) {
+    const candidates = Array.from(
+      document.querySelectorAll("h1, h2, h3, h4, h5, h6, strong, b, .section-title, .heading, [class*='title'], [class*='heading']")
+    ).filter((el) => {
+      if (el.closest("nav, footer, header, aside, [role='navigation']")) return false;
+      const text = textOf(el);
+      return text.length > 0 && text.length < 60;
+    });
+
+    for (const term of terms) {
+      const found = candidates.find((el) => {
+        const text = textOf(el).toLowerCase().replace(/[:\s]+$/, "");
+        return text === term || text.startsWith(term + " ") || text.startsWith(term + ":");
       });
-
-    if (steps.size === 0) {
-      // If container is just [itemprop='recipeInstructions'], split its content
-      const container = document.querySelector("[itemprop='recipeInstructions']");
-      if (container) {
-        const text = container.innerText || container.textContent || "";
-        text
-          .split(/\r?\n+/)
-          .map((t) => t.replace(/\s+/g, " ").trim())
-          .filter(Boolean)
-          .forEach((line) => steps.add(line));
-      }
+      if (found) return found;
     }
-
-    if (steps.size === 0) {
-      // Heading-based heuristic: multiple languages and labels
-      const stepHeadingTerms = [
-        "instructions",
-        "directions",
-        "method",
-        "steps",
-        "procedure",
-        "preparo",
-        "preparação",
-        "modo de preparo",
-        "modo de preparação",
-        "como fazer",
-        "instruções",
-        "pasos",
-        "preparación",
-        "procedimiento",
-        "como preparar",
-        "preparation"
-      ];
-      let heading = null;
-      for (const term of stepHeadingTerms) {
-        heading = findHeadingLike(term);
-        if (heading) break;
-      }
-
-      if (heading) {
-        collectStepsFromHeading(heading, steps);
-      }
+    // Looser pass: term appears anywhere in a short heading.
+    for (const term of terms) {
+      const found = candidates.find((el) => textOf(el).toLowerCase().includes(term));
+      if (found) return found;
     }
-
-    // Fallback: look for common recipe-step containers by class/id
-    if (steps.size === 0) {
-      const stepSelectors = [
-        "[class*='instruction'] ol li, [class*='instruction'] ul li",
-        "[class*='instruction'] p",
-        "[class*='step'] ol li, [class*='step'] ul li",
-        "[class*='preparo'] ol li, [class*='preparo'] ul li, [class*='preparação'] ol li, [class*='preparação'] ul li",
-        "[class*='directions'] ol li, [class*='directions'] ul li",
-        "[class*='method'] ol li, [class*='method'] ul li",
-        "[class*='pasos'] ol li, [class*='pasos'] ul li",
-        ".recipe-steps li",
-        ".recipe-instructions li",
-        "[data-testid*='instruction'] li"
-      ];
-      for (const sel of stepSelectors) {
-        try {
-          document.querySelectorAll(sel).forEach((el) => {
-            const text = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
-            if (text && text.length > 15) steps.add(text);
-          });
-          if (steps.size > 0) break;
-        } catch (_) {}
-      }
-    }
-
-    // Fallback: numbered lines in a block (e.g. "1. Do this.\n2. Do that.")
-    if (steps.size === 0) {
-      const blocks = document.querySelectorAll("p, div[class*='content'], div[class*='recipe'], div[class*='step'], section, article");
-      for (const block of blocks) {
-        const text = (block.innerText || block.textContent || "").trim();
-        if (!text || text.length < 80) continue;
-        const parts = text.split(/\n\s*\d+[.)]\s+/).filter((p) => p.trim().length > 15);
-        if (parts.length >= 2) {
-          parts.forEach((p) => {
-            const cleaned = p.replace(/\s+/g, " ").trim().replace(/^\d+[.)]\s*/, "");
-            if (cleaned.length > 20) steps.add(cleaned);
-          });
-          if (steps.size >= 2) break;
-        }
-      }
-    }
-
-    // Last resort: longest ordered list on the page (steps are often in an ol)
-    if (steps.size === 0) {
-      const lists = document.querySelectorAll("ol");
-      let best = [];
-      for (const ol of lists) {
-        const items = Array.from(ol.querySelectorAll(":scope > li"))
-          .map((li) => (li.innerText || li.textContent || "").replace(/\s+/g, " ").trim())
-          .filter((t) => t.length > 20);
-        if (items.length > best.length && items.length >= 2) best = items;
-      }
-      best.forEach((t) => steps.add(t));
-    }
-
-    return Array.from(steps);
+    return null;
   }
 
-  function collectStepsFromHeading(heading, steps) {
-    let cur = heading.nextElementSibling;
-    const maxSiblings = 20;
-    let seen = 0;
+  // Collect list items that follow a heading: in its next siblings, then in
+  // the closest section-like container (only lists below the heading).
+  function collectListAfterHeading(heading, { prefer, minLength, includeParagraphs = false }) {
+    // If the heading is wrapped (e.g. <div><h2>…</h2></div>), walk from the wrapper.
+    let anchor = heading;
+    while (!anchor.nextElementSibling && anchor.parentElement && anchor.parentElement !== document.body) {
+      anchor = anchor.parentElement;
+    }
 
-    while (cur && seen < maxSiblings) {
-      if (cur.matches("ol, ul")) {
-        cur.querySelectorAll("li").forEach((li) => {
-          const text = (li.innerText || li.textContent || "").replace(/\s+/g, " ").trim();
-          if (text) steps.add(text);
-        });
-        if (steps.size > 0) return;
-      }
-      // Wrapper div/section: look for first ol/ul inside
-      const list = cur.querySelector("ol, ul");
+    const paragraphs = [];
+    let cur = anchor.nextElementSibling;
+    for (let seen = 0; cur && seen < 20; seen++, cur = cur.nextElementSibling) {
+      if (/^H[1-3]$/.test(cur.tagName) && paragraphs.length) break;
+      const list = cur.matches("ul, ol") ? cur : cur.querySelector(prefer) || cur.querySelector("ul, ol");
       if (list) {
-        list.querySelectorAll("li").forEach((li) => {
-          const text = (li.innerText || li.textContent || "").replace(/\s+/g, " ").trim();
-          if (text) steps.add(text);
-        });
-        if (steps.size > 0) return;
+        const items = listItems(list, minLength);
+        if (items.length) return items;
       }
-      // Collect paragraphs if they look like steps
-      if (cur.matches("p")) {
-        const text = (cur.innerText || cur.textContent || "").replace(/\s+/g, " ").trim();
-        if (text.length > 15) steps.add(text);
+      if (includeParagraphs && cur.matches("p")) {
+        const text = textOf(cur);
+        if (text.length >= minLength) paragraphs.push(text);
       }
-      cur = cur.nextElementSibling;
-      seen++;
     }
+    if (paragraphs.length >= 2) return paragraphs;
 
-    // Same section: find any list after this heading (e.g. Panelinha structure)
     const container = heading.closest("section, article, div[class]");
-    if (container && steps.size === 0) {
-      const lists = container.querySelectorAll("ol, ul");
-      let bestList = null;
-      let bestCount = 0;
-      const headingPos = heading.getBoundingClientRect().top;
-      for (const list of lists) {
-        if (list.contains(heading)) continue;
-        const rect = list.getBoundingClientRect();
-        if (rect.top < headingPos - 50) continue;
-        const items = list.querySelectorAll(":scope > li");
-        const valid = Array.from(items).filter((li) => {
-          const t = (li.innerText || li.textContent || "").trim();
-          return t.length > 15;
-        });
-        if (valid.length > bestCount && valid.length >= 2) {
-          bestCount = valid.length;
-          bestList = list;
-        }
-      }
-      if (bestList) {
-        bestList.querySelectorAll(":scope > li").forEach((li) => {
-          const text = (li.innerText || li.textContent || "").replace(/\s+/g, " ").trim();
-          if (text) steps.add(text);
-        });
-      }
+    if (!container) return [];
+    let best = [];
+    for (const list of container.querySelectorAll("ul, ol")) {
+      if (list.contains(heading)) continue;
+      // Only lists that come after the heading in document order.
+      if (!(heading.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+      const items = Array.from(list.querySelectorAll(":scope > li"))
+        .map(textOf)
+        .filter((t) => t.length >= minLength);
+      const bonus = list.tagName.toLowerCase() === prefer ? 0.5 : 0;
+      if (items.length >= 2 && items.length + bonus > best.length) best = items;
     }
+    return best;
   }
 
-  function findHeadingLike(term) {
-    const lowerTerm = term.toLowerCase();
-    const headings = Array.from(
-      document.querySelectorAll("h1, h2, h3, h4, h5, h6, strong, .section-title, .heading, [class*='title'], [class*='heading']")
-    );
-
+  function imageSource(img) {
     return (
-      headings.find((h) => {
-        const text = (h.innerText || h.textContent || "").toLowerCase().trim();
-        return text === lowerTerm || text.includes(lowerTerm);
-      }) || null
+      resolveUrl(img.currentSrc) ||
+      resolveUrl(img.getAttribute("data-src")) ||
+      resolveUrl(img.getAttribute("data-lazy-src")) ||
+      resolveUrl(img.src)
     );
   }
 
   function findMainImageFallback() {
-    // Prefer explicitly marked recipe images
     const explicit = document.querySelector(
-      "[itemprop='image'] img, [itemprop='image'], .recipe-image img, .recipe-hero img"
+      "[itemprop='image'] img, img[itemprop='image'], .recipe-image img, .recipe-hero img"
     );
-    if (explicit && explicit instanceof HTMLImageElement && explicit.src) {
-      return explicit.src;
+    if (explicit) {
+      const src = imageSource(explicit);
+      if (src && !src.startsWith("data:")) return src;
     }
-    if (explicit && !(explicit instanceof HTMLImageElement)) {
-      const bg = getComputedStyle(explicit).backgroundImage;
-      const match = bg && bg.match(/url\(["']?(.*?)["']?\)/);
-      if (match && match[1]) return match[1];
+    const metaImage = document.querySelector("[itemprop='image'][content], meta[property='og:image']");
+    if (metaImage) {
+      const src = resolveUrl(metaImage.getAttribute("content"));
+      if (src) return src;
     }
 
-    // Heuristic: biggest image near top of page
-    const images = Array.from(document.images || []);
+    // Heuristic: biggest image near the top of the page
     let best = null;
     let bestScore = 0;
-
-    for (const img of images) {
-      if (!img.src) continue;
+    for (const img of document.images) {
+      const src = imageSource(img);
+      if (!src || src.startsWith("data:")) continue;
       const rect = img.getBoundingClientRect();
       const area = rect.width * rect.height;
-      if (area < 10_000) continue; // skip tiny images/icons
-
-      const topWeight = Math.max(0, 1 - rect.top / window.innerHeight);
+      if (area < 10_000) continue;
+      const topWeight = Math.max(0, 1 - (rect.top + window.scrollY) / (window.innerHeight * 2));
       const score = area * (0.5 + topWeight);
       if (score > bestScore) {
         bestScore = score;
-        best = img;
+        best = src;
       }
     }
-
-    return best?.src || null;
+    return best;
   }
 
-  function ensureFonts() {
-    // @font-face is ignored inside shadow roots, so fonts load from the page head.
-    if (document.getElementById(FONT_LINK_ID)) return;
-    const link = document.createElement("link");
-    link.id = FONT_LINK_ID;
-    link.rel = "stylesheet";
-    link.href = FONT_URL;
-    (document.head || document.documentElement).appendChild(link);
+  function extractMetaFallback() {
+    const read = (prop) => {
+      const el = document.querySelector(`[itemprop='${prop}']`);
+      if (!el) return "";
+      return el.getAttribute("content") || el.getAttribute("datetime") || textOf(el);
+    };
+    return {
+      servings: formatYield(yieldValues()),
+      prepTime: formatDuration(read("prepTime")),
+      cookTime: formatDuration(read("cookTime")),
+      totalTime: formatDuration(read("totalTime"))
+    };
   }
 
-  function showOverlay(recipe) {
-    removeOverlay();
-    ensureFonts();
+  /* ------------------------------------------------------------------ */
+  /* Preferences                                                         */
+  /* ------------------------------------------------------------------ */
 
-    const root = document.createElement("div");
-    root.id = OVERLAY_ID;
-    root.setAttribute("aria-label", "Chef's Mode");
+  // chrome.storage throws if the extension was reloaded since injection;
+  // preferences are a convenience, so failures are ignored.
+  function loadScale() {
+    try {
+      chrome.storage.local.get("scale", (data) => {
+        if (chrome.runtime.lastError) return;
+        if (typeof data?.scale === "number") applyScale(data.scale, false);
+      });
+    } catch {}
+  }
+
+  function saveScale() {
+    try {
+      chrome.storage.local.set({ scale: state.scale });
+    } catch {}
+  }
+
+  function applyScale(scale, persist = true) {
+    state.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round(scale * 10) / 10));
+    if (state.root) state.root.style.setProperty("--cm-scale", String(state.scale));
+    if (state.shadow) {
+      state.shadow.querySelector("[data-action='smaller']").disabled = state.scale <= MIN_SCALE;
+      state.shadow.querySelector("[data-action='larger']").disabled = state.scale >= MAX_SCALE;
+    }
+    if (persist) saveScale();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Screen wake lock: keep the screen on while cooking                  */
+  /* ------------------------------------------------------------------ */
+
+  async function acquireWakeLock() {
+    if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+    try {
+      state.wakeLock = await navigator.wakeLock.request("screen");
+      updateWakeIndicator(true);
+      state.wakeLock.addEventListener("release", () => {
+        state.wakeLock = null;
+        updateWakeIndicator(false);
+      });
+    } catch {
+      updateWakeIndicator(false);
+    }
+  }
+
+  function releaseWakeLock() {
+    if (state.wakeLock) {
+      state.wakeLock.release().catch(() => {});
+      state.wakeLock = null;
+    }
+  }
+
+  function updateWakeIndicator(on) {
+    const el = state.shadow?.querySelector(".cm-wake");
+    if (el) el.hidden = !on;
+  }
+
+  function onVisibilityChange() {
+    // The browser drops the lock when the tab is hidden; take it back.
+    if (state.active && document.visibilityState === "visible" && !state.wakeLock) {
+      acquireWakeLock();
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Overlay                                                             */
+  /* ------------------------------------------------------------------ */
+
+  function h(tag, attrs = {}, ...children) {
+    const el = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (value == null || value === false) continue;
+      if (key === "class") el.className = value;
+      else if (key === "text") el.textContent = value;
+      else if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
+      else el.setAttribute(key, value === true ? "" : value);
+    }
+    for (const child of children.flat()) {
+      if (child == null || child === false) continue;
+      el.append(child instanceof Node ? child : String(child));
+    }
+    return el;
+  }
+
+  function toggle() {
+    if (state.active) close();
+    else open();
+  }
+
+  function open() {
+    if (state.active) return;
+
+    // Re-use the extraction when reopening on the same page. Ticked items
+    // survive a hand-over only if the recipe still has the same shape.
+    if (state.url !== location.href || !state.recipe) {
+      const recipe = extractRecipe();
+      const shape = recipeShape(recipe);
+      if (state.url !== location.href || state.shape !== shape) {
+        state.checkedIngredients.clear();
+        state.doneSteps.clear();
+      }
+      state.url = location.href;
+      state.shape = shape;
+      state.recipe = recipe;
+    }
+
+    const root = document.createElement(ROOT_TAG);
     root.setAttribute("role", "dialog");
     root.setAttribute("aria-modal", "true");
+    root.setAttribute("aria-label", "Chef's Mode");
+    root.style.setProperty("--cm-scale", String(state.scale));
 
     const shadow = root.attachShadow({ mode: "open" });
+    shadow.append(h("style", { text: STYLES }), render(state.recipe));
 
-    const style = document.createElement("style");
-    style.textContent = CHEFS_MODE_STYLES;
-    shadow.appendChild(style);
+    state.root = root;
+    state.shadow = shadow;
+    state.active = true;
+    state.previousFocus = document.activeElement;
 
+    state.previousHtmlOverflow = document.documentElement.style.overflow;
+    state.previousBodyOverflow = document.body ? document.body.style.overflow : "";
+    document.documentElement.style.overflow = "hidden";
+    if (document.body) document.body.style.overflow = "hidden";
+
+    document.documentElement.appendChild(root);
+    applyScale(state.scale, false);
+    updateProgress();
+
+    window.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    shadow.querySelector(".cm-close").focus({ preventScroll: true });
+    loadScale();
+    acquireWakeLock();
+  }
+
+  function close() {
+    if (!state.active) return;
+    state.active = false;
+
+    window.removeEventListener("keydown", onKeyDown, true);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    releaseWakeLock();
+
+    state.root?.remove();
+    state.root = null;
+    state.shadow = null;
+
+    document.documentElement.style.overflow = state.previousHtmlOverflow;
+    if (document.body) document.body.style.overflow = state.previousBodyOverflow;
+
+    const prev = state.previousFocus;
+    state.previousFocus = null;
+    if (prev && typeof prev.focus === "function" && document.contains(prev)) {
+      prev.focus({ preventScroll: true });
+    }
+  }
+
+  function onKeyDown(event) {
+    if (!state.active) return;
+
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      return;
+    }
+
+    // Keep keyboard focus inside the overlay.
+    if (event.key === "Tab") {
+      const focusables = Array.from(
+        state.shadow.querySelectorAll("button:not([disabled]), input, [tabindex='0']")
+      );
+      if (!focusables.length) return;
+      const index = focusables.indexOf(state.shadow.activeElement);
+      const last = focusables.length - 1;
+      let next = null;
+      if (index === -1) next = event.shiftKey ? last : 0;
+      else if (event.shiftKey && index === 0) next = last;
+      else if (!event.shiftKey && index === last) next = 0;
+      if (next !== null) {
+        event.preventDefault();
+        focusables[next].focus();
+      }
+    }
+  }
+
+  function render(recipe) {
     const meta = recipe.meta || {};
     const metaItems = [
       ["Serves", meta.servings],
       ["Prep", meta.prepTime],
       ["Cook", meta.cookTime],
       ["Total", meta.totalTime]
-    ].filter(([, v]) => v);
+    ].filter(([, value]) => value);
 
-    const ingredients = recipe.ingredients || [];
-    const steps = recipe.steps || [];
+    const hasIngredients = recipe.ingredientGroups.some((g) => g.items.length);
+    const hasSteps = recipe.stepGroups.some((g) => g.steps.length);
 
-    const checkSvg = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>`;
-
-    const innerHTML = `
-      <div class="cm-app">
-        <div class="cm-page">
-          <div class="cm-topbar">
-            <p class="cm-brand">Chef's Mode</p>
-            <button type="button" class="cm-close" aria-label="Close Chef's Mode">
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg>
-            </button>
-          </div>
-
-          ${
-            recipe.image
-              ? `<figure class="cm-image"><img src="${encodeURI(recipe.image)}" alt="" /></figure>`
-              : ""
-          }
-
-          <header class="cm-header">
-            <h1 class="cm-title">${safeText(recipe.title || "Recipe")}</h1>
-            ${
-              metaItems.length
-                ? `<ul class="cm-meta">${metaItems
-                    .map(
-                      ([label, value]) =>
-                        `<li><span class="cm-label">${label}</span><span class="cm-meta-value">${safeText(value)}</span></li>`
-                    )
-                    .join("")}</ul>`
-                : ""
-            }
-          </header>
-
-
-          <main class="cm-main">
-            <section class="cm-ingredients" aria-labelledby="cm-ing-h">
-              <div class="cm-section-head">
-                <h2 id="cm-ing-h" class="cm-label">Ingredients</h2>
-                ${ingredients.length ? `<span class="cm-label cm-count">0/${ingredients.length}</span>` : ""}
-              </div>
-              ${
-                ingredients.length
-                  ? `<ul>${ingredients
-                      .map(
-                        (i) =>
-                          `<li><label class="cm-ingredient"><input type="checkbox" /><span class="cm-check" aria-hidden="true">${checkSvg}</span><span class="cm-ingredient-text">${safeText(i)}</span></label></li>`
-                      )
-                      .join("")}</ul>`
-                  : `<p class="cm-empty">No ingredients detected.</p>`
-              }
-            </section>
-            <section class="cm-steps" aria-labelledby="cm-steps-h">
-              <div class="cm-section-head">
-                <h2 id="cm-steps-h" class="cm-label">Method</h2>
-                ${steps.length ? `<span class="cm-label cm-count">${steps.length} steps</span>` : ""}
-              </div>
-              ${
-                steps.length
-                  ? `<ol>${steps
-                      .map(
-                        (s, idx) =>
-                          `<li class="cm-step" tabindex="0"><span class="cm-step-num">${idx + 1}.</span><p>${safeText(s)}</p></li>`
-                      )
-                      .join("")}</ol>`
-                  : `<p class="cm-empty">No steps detected.</p>`
-              }
-            </section>
-          </main>
-
-        </div>
-      </div>
-    `;
-
-    const temp = document.createElement("div");
-    temp.innerHTML = innerHTML;
-    while (temp.firstChild) {
-      shadow.appendChild(temp.firstChild);
-    }
-
-    // Lock background scroll
-    previousHtmlOverflow = document.documentElement.style.overflow;
-    previousBodyOverflow = document.body ? document.body.style.overflow : "";
-    document.documentElement.style.overflow = "hidden";
-    if (document.body) {
-      document.body.style.overflow = "hidden";
-    }
-
-    document.documentElement.appendChild(root);
-
-    const close = () => {
-      removeOverlay();
-      chefsModeActive = false;
-      document.removeEventListener("keydown", onKey, true);
-    };
-
-    shadow.querySelector(".cm-close")?.addEventListener("click", close);
-
-    const count = shadow.querySelector(".cm-ingredients .cm-count");
-    const checkboxes = shadow.querySelectorAll(".cm-ingredient input");
-    checkboxes.forEach((cb) =>
-      cb.addEventListener("change", () => {
-        if (count) {
-          const done = Array.from(checkboxes).filter((c) => c.checked).length;
-          count.textContent = `${done}/${checkboxes.length}`;
-        }
-      })
+    const toolbar = h(
+      "div",
+      { class: "cm-toolbar" },
+      h("span", { class: "cm-source", text: location.hostname.replace(/^www\./, "") }),
+      h(
+        "div",
+        { class: "cm-tools" },
+        h("span", { class: "cm-wake", hidden: true, title: "Your screen will stay on while Chef's Mode is open", text: "Screen on" }),
+        h("button", {
+          class: "cm-tool",
+          "data-action": "smaller",
+          "aria-label": "Smaller text",
+          title: "Smaller text",
+          text: "A\u2212",
+          onclick: () => applyScale(state.scale - SCALE_STEP)
+        }),
+        h("button", {
+          class: "cm-tool cm-tool-large",
+          "data-action": "larger",
+          "aria-label": "Larger text",
+          title: "Larger text",
+          text: "A+",
+          onclick: () => applyScale(state.scale + SCALE_STEP)
+        }),
+        h("button", {
+          class: "cm-tool cm-close",
+          "aria-label": "Close Chef's Mode",
+          title: "Close (Esc)",
+          text: "\u00d7",
+          onclick: close
+        })
+      )
     );
 
-    shadow.querySelectorAll(".cm-step").forEach((step) => {
-      const toggle = () => step.classList.toggle("is-done");
-      step.addEventListener("click", toggle);
-      step.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          toggle();
-        }
-      });
+    let hero = null;
+    if (recipe.image) {
+      hero = h(
+        "div",
+        { class: "cm-hero" },
+        h("img", {
+          src: recipe.image,
+          alt: "",
+          referrerpolicy: "no-referrer-when-downgrade",
+          onerror: (e) => e.currentTarget.parentElement.remove()
+        })
+      );
+    }
+
+    const header = h(
+      "header",
+      { class: "cm-header" },
+      h("h1", { class: "cm-title", id: "cm-title", text: recipe.title || "Recipe" }),
+      metaItems.length
+        ? h(
+            "dl",
+            { class: "cm-meta" },
+            metaItems.map(([label, value]) =>
+              h("div", { class: "cm-meta-item" }, h("dt", { text: label }), h("dd", { text: value }))
+            )
+          )
+        : null
+    );
+
+    let main;
+    if (!hasIngredients && !hasSteps) {
+      main = h(
+        "div",
+        { class: "cm-nothing" },
+        h("p", { text: "Couldn't find a recipe on this page." }),
+        h("p", {
+          class: "cm-muted",
+          text: "Chef's Mode works best on recipe pages that use standard recipe markup. Try opening the recipe itself rather than a list or search page."
+        })
+      );
+    } else {
+      const subRecipes = pairSubRecipes(recipe);
+      main = subRecipes
+        ? renderSubRecipes(subRecipes)
+        : h(
+            "main",
+            { class: "cm-main" },
+            renderIngredients(recipe.ingredientGroups, 0),
+            renderSteps(recipe.stepGroups, 0)
+          );
+    }
+
+    return h(
+      "div",
+      { class: "cm-shell" },
+      toolbar,
+      h("div", { class: "cm-card" }, hero, header, main)
+    );
+  }
+
+  // When a page bundles several recipes (a main dish plus its sides) and both
+  // lists are split under the same headings, pair them up so each sub-recipe
+  // gets its own block. Returns null when they don't line up cleanly; the
+  // caller then shows one ingredients column and one method column.
+  function pairSubRecipes(recipe) {
+    const ingredientGroups = recipe.ingredientGroups;
+    const stepGroups = recipe.stepGroups;
+    const all = [...ingredientGroups, ...stepGroups];
+    if (all.length < 3 || all.some((g) => !g.name)) return null;
+
+    const key = (name) => name.toLowerCase().replace(/\s+/g, " ").trim();
+    const subs = new Map();
+    const add = (groups, field, listKey) => {
+      let start = 0;
+      for (const group of groups) {
+        const k = key(group.name);
+        if (!subs.has(k)) subs.set(k, { name: group.name, ingredients: null, steps: null });
+        const sub = subs.get(k);
+        if (sub[field]) return false; // same heading twice: can't pair reliably
+        sub[field] = { list: group[listKey], start };
+        start += group[listKey].length;
+      }
+      return true;
+    };
+    if (!add(ingredientGroups, "ingredients", "items") || !add(stepGroups, "steps", "steps")) return null;
+
+    const result = Array.from(subs.values());
+    if (result.filter((s) => s.ingredients && s.steps).length < 2) return null;
+    return result;
+  }
+
+  function renderSubRecipes(subs) {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const jump = h(
+      "nav",
+      { class: "cm-jump", "aria-label": "Jump to" },
+      subs.map((sub, i) =>
+        h("button", {
+          class: "cm-jump-link",
+          text: sub.name,
+          onclick: () =>
+            state.shadow
+              .getElementById(`cm-sub-${i}`)
+              .scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" })
+        })
+      )
+    );
+
+    return h(
+      "main",
+      { class: "cm-subrecipes" },
+      jump,
+      subs.map((sub, i) =>
+        h(
+          "section",
+          { class: "cm-subrecipe", id: `cm-sub-${i}`, "aria-labelledby": `cm-sub-${i}-title` },
+          h("h2", { class: "cm-subrecipe-title", id: `cm-sub-${i}-title`, text: sub.name }),
+          h(
+            "div",
+            { class: sub.ingredients && sub.steps ? "cm-main" : "cm-main is-single" },
+            sub.ingredients
+              ? renderIngredients([{ name: null, items: sub.ingredients.list }], sub.ingredients.start)
+              : null,
+            sub.steps ? renderSteps([{ name: null, steps: sub.steps.list }], sub.steps.start) : null
+          )
+        )
+      )
+    );
+  }
+
+  function progressBadge(kind, start, count) {
+    return h("span", {
+      class: "cm-progress",
+      "data-progress": kind,
+      "data-start": String(start),
+      "data-count": String(count)
+    });
+  }
+
+  function renderIngredients(groups, startIndex) {
+    const total = groups.reduce((n, g) => n + g.items.length, 0);
+    const headingId = `cm-ing-${startIndex}`;
+    const section = h(
+      "section",
+      { class: "cm-ingredients", "aria-labelledby": headingId },
+      h("h2", { id: headingId }, "Ingredients", progressBadge("ingredients", startIndex, total))
+    );
+
+    if (!groups.length) {
+      section.append(h("p", { class: "cm-empty", text: "No ingredients detected." }));
+      return section;
+    }
+
+    let ingredientIndex = startIndex;
+    for (const group of groups) {
+      if (group.name && groups.length > 1) section.append(h("h3", { text: group.name }));
+      section.append(renderIngredientList(group.items, ingredientIndex));
+      ingredientIndex += group.items.length;
+    }
+    return section;
+  }
+
+  function renderIngredientList(items, startIndex) {
+    return h(
+      "ul",
+      {},
+      items.map((text, i) => {
+        const index = startIndex + i;
+        const checked = state.checkedIngredients.has(index);
+        return h(
+          "li",
+          { class: checked ? "is-done" : null },
+          h(
+            "label",
+            { class: "cm-ingredient" },
+            h("input", {
+              type: "checkbox",
+              checked,
+              onchange: (e) => {
+                if (e.currentTarget.checked) state.checkedIngredients.add(index);
+                else state.checkedIngredients.delete(index);
+                e.currentTarget.closest("li").classList.toggle("is-done", e.currentTarget.checked);
+                updateProgress();
+              }
+            }),
+            h("span", { class: "cm-check", "aria-hidden": "true" }),
+            h("span", { class: "cm-ingredient-text", text })
+          )
+        );
+      })
+    );
+  }
+
+  function renderSteps(groups, startIndex) {
+    const total = groups.reduce((n, g) => n + g.steps.length, 0);
+    const headingId = `cm-steps-${startIndex}`;
+    const section = h(
+      "section",
+      { class: "cm-steps", "aria-labelledby": headingId },
+      h("h2", { id: headingId }, "Method", progressBadge("steps", startIndex, total))
+    );
+
+    if (!groups.length) {
+      section.append(h("p", { class: "cm-empty", text: "No steps detected." }));
+      return section;
+    }
+
+    // Only the first method list needs the hint.
+    if (startIndex === 0) section.append(h("p", { class: "cm-hint", text: "Tap a step to mark it done." }));
+
+    let stepIndex = startIndex;
+    for (const group of groups) {
+      if (group.name && groups.length > 1) section.append(h("h3", { text: group.name }));
+      section.append(
+        h(
+          "ol",
+          {},
+          group.steps.map((text) => {
+            const index = stepIndex++;
+            const li = h("li", {
+              class: state.doneSteps.has(index) ? "is-done" : null,
+              tabindex: "0",
+              role: "button",
+              "aria-pressed": String(state.doneSteps.has(index)),
+              "data-index": String(index),
+              text
+            });
+            const toggleStep = () => {
+              const done = !state.doneSteps.has(index);
+              if (done) state.doneSteps.add(index);
+              else state.doneSteps.delete(index);
+              li.classList.toggle("is-done", done);
+              li.setAttribute("aria-pressed", String(done));
+              updateProgress();
+            };
+            li.addEventListener("click", toggleStep);
+            li.addEventListener("keydown", (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                toggleStep();
+              }
+            });
+            return li;
+          })
+        )
+      );
+    }
+    return section;
+  }
+
+  function updateProgress() {
+    if (!state.shadow) return;
+
+    state.shadow.querySelectorAll("[data-progress]").forEach((el) => {
+      const start = Number(el.dataset.start);
+      const count = Number(el.dataset.count);
+      const set = el.dataset.progress === "ingredients" ? state.checkedIngredients : state.doneSteps;
+      let n = 0;
+      for (const i of set) if (i >= start && i < start + count) n++;
+      el.textContent = n ? `${n}/${count}` : "";
     });
 
-    function onKey(event) {
-      if (!document.getElementById(OVERLAY_ID)) {
-        document.removeEventListener("keydown", onKey, true);
-        return;
+    // In each method list, highlight the first step that isn't done yet
+    // (once you've started on it).
+    state.shadow.querySelectorAll(".cm-steps").forEach((section) => {
+      const items = Array.from(section.querySelectorAll("li[data-index]"));
+      const started = items.some((li) => state.doneSteps.has(Number(li.dataset.index)));
+      let currentSet = false;
+      for (const li of items) {
+        const isCurrent = started && !currentSet && !state.doneSteps.has(Number(li.dataset.index));
+        li.classList.toggle("is-current", isCurrent);
+        if (isCurrent) currentSet = true;
       }
-      if (event.key === "Escape") {
-        close();
-      }
-    }
-    document.addEventListener("keydown", onKey, true);
+    });
   }
 
-  function removeOverlay() {
-    const root = document.getElementById(OVERLAY_ID);
-    if (root && root.parentElement) {
-      root.parentElement.removeChild(root);
+  /* ------------------------------------------------------------------ */
+  /* Styles (scoped to the shadow root)                                  */
+  /* ------------------------------------------------------------------ */
+
+  const STYLES = `
+    :host {
+      all: initial !important;
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 2147483647 !important;
+      display: block !important;
+      --cm-scale: 1;
+      /* Warm cream background, tomato-red text */
+      --cm-bg: #fbf1ea;
+      --cm-fg: #c23a1c;
+      --cm-muted: rgba(194, 58, 28, 0.7);
+      --cm-faint: rgba(194, 58, 28, 0.22);
+      --cm-tint: rgba(194, 58, 28, 0.06);
+      --cm-accent: #c23a1c;
+      --cm-font: "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
     }
 
-    // Restore background scroll
-    document.documentElement.style.overflow = previousHtmlOverflow;
-    if (document.body) {
-      document.body.style.overflow = previousBodyOverflow;
+    *, *::before, *::after { box-sizing: border-box; }
+
+    .cm-shell {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: var(--cm-bg);
+      color: var(--cm-fg);
+      font-family: var(--cm-font);
+      font-size: 16px;
+      line-height: 1.4;
+      text-align: left;
+      -webkit-font-smoothing: antialiased;
     }
+
+    .cm-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 24px;
+      background: rgba(251, 241, 234, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--cm-faint);
+    }
+
+    .cm-source {
+      font-size: 15px;
+      text-transform: lowercase;
+      color: var(--cm-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .cm-tools {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .cm-wake {
+      font-size: 14px;
+      text-transform: lowercase;
+      color: var(--cm-muted);
+      margin-right: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cm-wake[hidden] { display: none; }
+    .cm-wake::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--cm-accent);
+    }
+
+    .cm-tool {
+      font: inherit;
+      font-size: 14px;
+      color: var(--cm-fg);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 0;
+      min-width: 40px;
+      height: 40px;
+      padding: 0 8px;
+      cursor: pointer;
+    }
+    .cm-tool-large { font-size: 18px; }
+    .cm-tool:hover:not([disabled]) { background: var(--cm-faint); }
+    .cm-tool[disabled] { opacity: 0.35; cursor: default; }
+    .cm-close { font-size: 28px; line-height: 1; font-weight: 300; }
+
+    :focus { outline: none; }
+    :focus-visible { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
+
+    .cm-card {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 32px 24px 96px;
+      display: flex;
+      flex-direction: column;
+      gap: 48px;
+    }
+
+    .cm-hero {
+      border-radius: 0;
+      overflow: hidden;
+      background: var(--cm-tint);
+      aspect-ratio: 16 / 6;
+      max-height: 420px;
+    }
+    .cm-hero img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .cm-header {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .cm-title {
+      margin: 0;
+      font-size: calc(clamp(40px, 5.6vw, 76px) * var(--cm-scale));
+      font-weight: 400;
+      line-height: 0.98;
+      letter-spacing: -0.04em;
+      text-transform: lowercase;
+      text-wrap: balance;
+    }
+
+    .cm-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px 48px;
+      margin: 0;
+      text-transform: lowercase;
+    }
+    .cm-meta-item { display: flex; flex-direction: column; gap: 2px; }
+    .cm-meta dt { font-size: 15px; color: var(--cm-muted); }
+    .cm-meta dd { margin: 0; font-size: calc(16px * var(--cm-scale)); }
+
+    .cm-main {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      gap: 80px;
+      align-items: start;
+    }
+
+    h2 {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 0 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--cm-faint);
+      font-size: 16px;
+      font-weight: 400;
+      text-transform: lowercase;
+      color: var(--cm-muted);
+    }
+
+    h3 {
+      margin: 32px 0 8px;
+      font-size: calc(16px * var(--cm-scale));
+      font-weight: 500;
+      text-transform: lowercase;
+      color: var(--cm-accent);
+    }
+
+    .cm-progress { font-variant-numeric: tabular-nums; color: var(--cm-muted); }
+
+    .cm-main.is-single { grid-template-columns: minmax(0, 1fr); }
+
+    .cm-subrecipes {
+      display: flex;
+      flex-direction: column;
+      gap: 72px;
+    }
+
+    .cm-jump {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: -32px;
+    }
+    .cm-jump-link {
+      font: inherit;
+      font-size: 15px;
+      text-transform: lowercase;
+      color: var(--cm-fg);
+      background: transparent;
+      border: 1px solid var(--cm-faint);
+      border-radius: 0;
+      padding: 8px 14px;
+      cursor: pointer;
+    }
+    .cm-jump-link:hover { background: var(--cm-faint); }
+
+    .cm-subrecipe {
+      /* Leave room for the sticky toolbar when jumping to a section. */
+      scroll-margin-top: 80px;
+      padding-top: 32px;
+      border-top: 1px solid var(--cm-faint);
+    }
+
+    h2.cm-subrecipe-title {
+      display: block;
+      margin: 0 0 28px;
+      padding: 0;
+      border: 0;
+      font-size: calc(32px * var(--cm-scale));
+      font-weight: 400;
+      letter-spacing: -0.03em;
+      text-transform: lowercase;
+      color: var(--cm-accent);
+    }
+
+    ul, ol {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      font-size: calc(19px * var(--cm-scale));
+      line-height: 1.4;
+    }
+
+    .cm-ingredients li { padding: 10px 0; }
+
+    .cm-ingredient {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      cursor: pointer;
+      position: relative;
+    }
+    .cm-ingredient input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+    }
+    .cm-check {
+      flex-shrink: 0;
+      width: 1.3em;
+      height: 1.3em;
+      margin-top: 0.12em;
+      border: 2px solid var(--cm-fg);
+      border-radius: 0;
+      display: grid;
+      place-items: center;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .cm-check::after {
+      content: "\\2713";
+      font-size: 0.8em;
+      color: var(--cm-bg);
+      opacity: 0;
+    }
+    .cm-ingredient input:checked + .cm-check { background: var(--cm-fg); border-color: var(--cm-fg); }
+    .cm-ingredient input:checked + .cm-check::after { opacity: 1; }
+    .cm-ingredient input:focus-visible + .cm-check { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
+
+    .is-done .cm-ingredient-text,
+    .cm-steps li.is-done {
+      color: var(--cm-muted);
+      text-decoration: line-through;
+      text-decoration-thickness: 1px;
+      text-decoration-color: rgba(194, 58, 28, 0.5);
+    }
+
+    .cm-steps { counter-reset: cm-step; }
+    .cm-steps li {
+      counter-increment: cm-step;
+      position: relative;
+      padding: 18px 12px 18px 3em;
+      margin: 0 -12px;
+      border-radius: 0;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .cm-steps li + li { border-top: 1px solid var(--cm-faint); }
+    .cm-steps li:hover { background: var(--cm-tint); }
+    .cm-steps li::before {
+      content: counter(cm-step) ".";
+      position: absolute;
+      left: 12px;
+      top: 18px;
+      width: 1.8em;
+      text-align: right;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+    }
+    .cm-steps li.is-current {
+      background: rgba(194, 58, 28, 0.08);
+      box-shadow: inset 3px 0 0 var(--cm-accent);
+    }
+    .cm-steps li.is-current::before { color: var(--cm-accent); }
+
+    .cm-hint, .cm-empty, .cm-muted {
+      font-size: 13px;
+      color: var(--cm-muted);
+      margin: 0 0 8px;
+    }
+
+    .cm-nothing {
+      font-size: calc(18px * var(--cm-scale));
+      line-height: 1.5;
+      max-width: 40em;
+    }
+    .cm-nothing p { margin: 0 0 12px; }
+
+    @media (max-width: 900px) {
+      .cm-main { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+    }
+
+    @media (max-width: 600px) {
+      .cm-toolbar { padding: 8px 16px; }
+      .cm-card { padding: 20px 16px 64px; gap: 32px; }
+      .cm-hero { aspect-ratio: 16 / 9; }
+      .cm-wake { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  `;
+
+  function recipeShape(recipe) {
+    const count = (groups, key) => groups.map((g) => g[key].length).join(",");
+    return `${count(recipe.ingredientGroups, "items")}|${count(recipe.stepGroups, "steps")}`;
   }
 
-  function toTitleCase(str) {
-    if (!str) return "";
-    return str
-      .toLowerCase()
-      .split(/\s+/)
-      .map((word) => {
-        if (!word) return "";
-        return word.charAt(0).toUpperCase() + word.slice(1);
-      })
-      .join(" ");
+  function getState() {
+    return {
+      url: state.url,
+      shape: state.shape,
+      checkedIngredients: Array.from(state.checkedIngredients),
+      doneSteps: Array.from(state.doneSteps),
+      scale: state.scale
+    };
   }
 
-  function extractMetaFromSchema(node) {
-    const meta = {};
-
-    if (node.recipeYield) {
-      if (Array.isArray(node.recipeYield)) {
-        meta.servings = String(node.recipeYield[0]);
-      } else {
-        meta.servings = String(node.recipeYield);
-      }
-    }
-
-    if (node.prepTime) {
-      meta.prepTime = formatDuration(node.prepTime);
-    }
-    if (node.cookTime) {
-      meta.cookTime = formatDuration(node.cookTime);
-    }
-    if (node.totalTime) {
-      meta.totalTime = formatDuration(node.totalTime);
-    }
-
-    return meta;
-  }
-
-  function extractMetaFallback() {
-    const meta = {};
-
-    const servingsEl =
-      document.querySelector("[itemprop='recipeYield']") ||
-      document.querySelector("[itemprop='yield']");
-    if (servingsEl) {
-      const text = servingsEl.innerText || servingsEl.textContent || "";
-      if (text.trim()) meta.servings = text.trim();
-    }
-
-    const prepEl = document.querySelector("[itemprop='prepTime']");
-    if (prepEl && prepEl.getAttribute("content")) {
-      meta.prepTime = formatDuration(prepEl.getAttribute("content"));
-    }
-
-    const cookEl = document.querySelector("[itemprop='cookTime']");
-    if (cookEl && cookEl.getAttribute("content")) {
-      meta.cookTime = formatDuration(cookEl.getAttribute("content"));
-    }
-
-    const totalEl = document.querySelector("[itemprop='totalTime']");
-    if (totalEl && totalEl.getAttribute("content")) {
-      meta.totalTime = formatDuration(totalEl.getAttribute("content"));
-    }
-
-    return meta;
-  }
-
-  function formatDuration(value) {
-    if (!value) return "";
-    // Handle ISO8601 duration like PT1H30M
-    const isoMatch = String(value).match(/^P(T.*)$/i) || String(value).match(/^PT/i);
-    if (isoMatch) {
-      const hoursMatch = String(value).match(/(\d+)\s*H/i);
-      const minsMatch = String(value).match(/(\d+)\s*M/i);
-      const hours = hoursMatch ? parseInt(hoursMatch[1], 10) : 0;
-      const mins = minsMatch ? parseInt(minsMatch[1], 10) : 0;
-      const parts = [];
-      if (hours) parts.push(`${hours} hr${hours > 1 ? "s" : ""}`);
-      if (mins) parts.push(`${mins} min`);
-      if (parts.length) return parts.join(" ");
-    }
-    return String(value);
-  }
-  function decodeHtmlEntities(str) {
-    if (!str || typeof str !== "string") return str;
-    const div = document.createElement("div");
-    let decoded = str;
-    let prev;
-    let iterations = 0;
-    const maxIterations = 5;
-    do {
-      prev = decoded;
-      div.innerHTML = decoded
-        .replace(/</g, "\uFFFC")
-        .replace(/>/g, "\uFFFD");
-      decoded = (div.textContent || div.innerText || "")
-        .replace(/\uFFFC/g, "<")
-        .replace(/\uFFFD/g, ">");
-      iterations++;
-    } while (decoded !== prev && iterations < maxIterations);
-    return decoded;
-  }
-
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
-  }
-
-  function safeText(str) {
-    return escapeHtml(decodeHtmlEntities(str));
-  }
+  window.__chefsMode = { toggle, open, close, getState };
+  // Clicking while the overlay is open closes it; otherwise open it.
+  if (!wasOpen) open();
 })();
-
