@@ -1,0 +1,22 @@
+{
+  "site": "Ptitchef",
+  "country": "fr",
+  "url": "https://www.ptitchef.com/recettes/entree/friands-feuilletes-au-fromage-recette-super-facile-et-regressive-fid-1582645",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Friands feuilletés au fromage : recette super facile et régressive",
+    "ingredients": 6,
+    "steps": 8,
+    "firstIngredient": "1 pâte feuilletée rectangulaire",
+    "lastStep": "Et voilà, c'est prêt!",
+    "hasImage": true,
+    "servings": "4"
+  },
+  "schema": {
+    "name": "Friands feuilletés au fromage : recette super facile et régressive",
+    "ingredients": 6,
+    "steps": 8
+  }
+}
