@@ -1,0 +1,22 @@
+{
+  "site": "Taste of Home",
+  "country": "us",
+  "url": "https://www.tasteofhome.com/recipes/christmas-crackle-salad/",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Cranberry Crackle Salad",
+    "ingredients": 11,
+    "steps": 3,
+    "firstIngredient": "2 cups miniature pretzels, broken into small pieces",
+    "lastStep": "Just before serving, stir in half of the pretzel mixture. Top the salad with the remaining pretzel mixture to serve. If you like, add sugared cranberries as an additional garnish. Editor's Tip: Avoid adding the crunch to the salad too early, as it will soften up over time.",
+    "hasImage": true,
+    "servings": "10 servings"
+  },
+  "schema": {
+    "name": "Cranberry Crackle Salad",
+    "ingredients": 11,
+    "steps": 3
+  }
+}
