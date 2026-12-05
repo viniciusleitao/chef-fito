@@ -3,7 +3,7 @@
   "country": "es",
   "url": "https://bonviveur.com/es/recetas/croquetas-de-jamon-caseras",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "Las mejores croquetas de jamón",
