@@ -1370,6 +1370,9 @@
       --cm-faint: rgba(194, 58, 28, 0.22);
       --cm-tint: rgba(194, 58, 28, 0.06);
       --cm-accent: #c23a1c;
+      /* Dark brown from the chef sprite's outline, for the text you read
+         while cooking: times, ingredients and the current step. */
+      --cm-ink: #3d1209;
       --cm-font: "Chefs Mode Inter", "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
     }
 
@@ -1537,7 +1540,7 @@
     }
     .cm-meta-item { display: flex; flex-direction: column; gap: 2px; }
     .cm-meta dt { font-size: 15px; color: var(--cm-muted); }
-    .cm-meta dd { margin: 0; font-size: calc(16px * var(--cm-scale)); }
+    .cm-meta dd { margin: 0; font-size: calc(16px * var(--cm-scale)); color: var(--cm-ink); }
 
     .cm-main {
       display: grid;
@@ -1662,6 +1665,8 @@
     .cm-ingredient input:checked + .cm-check svg { opacity: 1; }
     .cm-ingredient input:focus-visible + .cm-check { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
 
+    .cm-ingredient-text { color: var(--cm-ink); }
+
     .is-done .cm-ingredient-text,
     .cm-steps li.is-done {
       color: var(--cm-muted);
@@ -1695,6 +1700,7 @@
     .cm-steps li.is-current {
       background: rgba(194, 58, 28, 0.08);
       box-shadow: inset 4px 0 0 var(--cm-accent);
+      color: var(--cm-ink);
     }
     .cm-steps li.is-current::before { color: var(--cm-accent); }
 
