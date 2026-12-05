@@ -1720,8 +1720,9 @@
       flex-shrink: 0;
       width: 1.3em;
       height: 1.3em;
-      margin-top: 0.12em;
-      border: 2px solid var(--cm-ink);
+      /* Top of the line box: centres the box on the text's capitals. */
+      margin-top: 0;
+      border: 2px solid var(--cm-fg);
       border-radius: 0;
       display: grid;
       place-items: center;
