@@ -1,9 +1,20 @@
-# Saves fresh copies of the real recipe pages and pushes them to a new
-# branch (capture/<run number>), ready for you to review and open a PR.
-# Run it from Actions > capture > Run workflow.
+# Saves copies of the real recipe pages for the offline tests.
+#
+# - Run by hand (Actions > capture > Run workflow): pushes the copies to a
+#   new branch, capture/<run number>, ready for review and a PR.
+# - On a push to any branch but main that changes the site list or the
+#   capture tool: saves copies of sites that have none yet and commits them
+#   to that same branch. Commits made with GITHUB_TOKEN start no new runs.
 name: capture
 
 on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - tests/sites.json
+      - tests/sites.mjs
+      - tests/tools/capture*.mjs
+      - .github/workflows/capture.yml
   workflow_dispatch:
     inputs:
       sites:
@@ -17,6 +28,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: capture-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   capture:
@@ -42,16 +57,20 @@ jobs:
         if: always()
         run: |
           { echo '```'; cat capture.log 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - name: Push to a branch
+      - name: Commit the saved pages
         run: |
           if [ -z "$(git status --porcelain tests/fixtures/sites)" ]; then
-            echo "Nothing new was saved."; exit 0
+            echo "Nothing new was saved." >> "$GITHUB_STEP_SUMMARY"; exit 0
           fi
-          branch="capture/${{ github.run_number }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            branch="${{ github.ref_name }}"
+          else
+            branch="capture/${{ github.run_number }}"
+            git checkout -b "$branch"
+          fi
           git add tests/fixtures/sites
           git commit -m "Save recipe pages (capture run ${{ github.run_number }})"
-          git push origin "$branch"
-          echo "Pushed **$branch**. Review the .json files, then open a PR." >> "$GITHUB_STEP_SUMMARY"
+          git push origin "HEAD:$branch"
+          echo "Pushed to **$branch**. Review the .json files before merging." >> "$GITHUB_STEP_SUMMARY"
