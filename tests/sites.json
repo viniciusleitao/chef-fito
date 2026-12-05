@@ -132,10 +132,7 @@
       "id": "bonviveur",
       "country": "es",
       "name": "Bon Viveur",
-      "discover": {
-        "from": "https://www.bonviveur.es/",
-        "match": "^https://www\\.bonviveur\\.es/recetas/[a-z0-9-]+$"
-      }
+      "url": "https://www.bonviveur.es/recetas/croquetas-de-jamon-caseras"
     },
     {
       "id": "giallozafferano",
@@ -217,13 +214,10 @@
       "url": "https://www.receitasnestle.com.br/receitas/brigadeiro"
     },
     {
-      "id": "cybercook",
+      "id": "receiteria",
       "country": "br",
-      "name": "CyberCook",
-      "discover": {
-        "from": "https://cybercook.com.br/",
-        "match": "^https://(www\\.)?cybercook\\.com\\.br/receitas/.+"
-      }
+      "name": "Receiteria",
+      "url": "https://www.receiteria.com.br/receita/pudim-de-leite-condensado/"
     },
     {
       "id": "pingodoce",
@@ -301,5 +295,5 @@
       "url": "https://www.archanaskitchen.com/recipe/butter-chicken-recipe-classic-indian-chicken-gravy"
     }
   ],
-  "_blocked": "Left out because they refuse automated visits (HTTP 403 or a bot-check page): www.budgetbytes.com, www.deliciousmagazine.co.uk, www.fattoincasadabenedetta.it, www.cuisineaz.com, anamariabraga.globo.com, www.taste.com.au. www.recetasderechupete.com was dropped because its homepage showed no links to its own recipes."
+  "_blocked": "Left out because they refuse automated visits (HTTP 403 or a bot-check page): www.budgetbytes.com, www.deliciousmagazine.co.uk, www.fattoincasadabenedetta.it, www.cuisineaz.com, anamariabraga.globo.com, www.taste.com.au. www.recetasderechupete.com was dropped because its homepage showed no links to its own recipes. cybercook.com.br now redirects to a supermarket."
 }
