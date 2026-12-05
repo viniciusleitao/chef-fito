@@ -1014,7 +1014,12 @@
         "div",
         { class: "cm-brand" },
         chefSprite(),
-        h("span", { class: "cm-source", text: location.hostname.replace(/^www\./, "") })
+        h(
+          "div",
+          { class: "cm-brand-text" },
+          h("span", { class: "cm-app-name", text: "Chef's Mode" }),
+          h("span", { class: "cm-source", text: location.hostname.replace(/^www\./, "") })
+        )
       ),
       h(
         "div",
@@ -1417,8 +1422,22 @@
     .cm-sprite { display: block; flex-shrink: 0; width: 32px; height: 32px; }
     .cm-sprite-large { width: 64px; height: 64px; }
 
-    .cm-source {
+    .cm-brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      line-height: 1.2;
+    }
+
+    .cm-app-name {
       font-size: 15px;
+      font-weight: 500;
+      text-transform: lowercase;
+      white-space: nowrap;
+    }
+
+    .cm-source {
+      font-size: 13px;
       text-transform: lowercase;
       color: var(--cm-muted);
       overflow: hidden;
