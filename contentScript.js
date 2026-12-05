@@ -89,6 +89,17 @@
     return Array.from(new Set(list));
   }
 
+  // Recipes often need the same ingredient twice ("100 g sugar" for the
+  // sponge and again for the icing), so repeats are kept. The one exception
+  // is a list that is entirely printed twice, which some sites do.
+  function undoubledList(list) {
+    const half = list.length / 2;
+    if (Number.isInteger(half) && half > 0 && list.slice(0, half).every((v, i) => v === list[half + i])) {
+      return list.slice(0, half);
+    }
+    return list;
+  }
+
   /* ------------------------------------------------------------------ */
   /* Extraction: Schema.org JSON-LD                                      */
   /* ------------------------------------------------------------------ */
@@ -177,7 +188,7 @@
       const node = findRecipeNode(json);
       if (!node) continue;
 
-      const ingredients = uniq(
+      const ingredients = undoubledList(
         []
           .concat(node.recipeIngredient || node.ingredients || [])
           .map((i) => cleanText(typeof i === "string" ? i : i && (i.text || i.name)))

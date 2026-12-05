@@ -7,7 +7,7 @@
   "knownIssue": null,
   "expect": {
     "title": "Butter Chicken Recipe - The Classic Indian Chicken Gravy",
-    "ingredients": 15,
+    "ingredients": 19,
     "steps": 7,
     "firstIngredient": "300 grams Boneless chicken cut into pieces",
     "lastStep": "Serve Butter Chicken Masala Recipe with Butter Naan and Smoked Dal Makhani Dhaba Style Recipe and Pickled onionsand Boondi Raita Recipe Spiced With Black Salt for a delicious punjabi style dinner.",
@@ -18,8 +18,5 @@
     "name": "Butter Chicken Recipe - The Classic Indian Chicken Gravy",
     "ingredients": 19,
     "steps": 7
-  },
-  "notes": [
-    "Page's Recipe data lists 19 ingredients; Chef's Mode shows 15."
-  ]
+  }
 }

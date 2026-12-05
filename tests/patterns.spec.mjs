@@ -17,12 +17,14 @@ const CASES = {
   "jsonld-graph": {
     title: "Lemon Drizzle Cake & Icing",
     meta: { Serves: "8 slices", Prep: "15 min", Cook: "45 min", Total: "1 hr" },
-    ingredients: ["225g butter", "225g caster sugar", "4 eggs", "225g self-raising flour", "1 lemon, zested"],
+    // The page lists the lemon twice (cake and icing): both are kept.
+    ingredients: ["225g butter", "225g caster sugar", "4 eggs", "225g self-raising flour", "1 lemon, zested", "1 lemon, zested"],
     steps: ["Heat the oven to 180C.", "Beat the butter and sugar until pale.", "Fold in the eggs, flour and zest, then bake for 45 minutes."],
     hasImage: true
   },
   "jsonld-sections": {
     title: "Burger and fries",
+    // The page prints its whole ingredient list twice: shown once.
     ingredients: ["500g beef mince", "4 buns", "4 potatoes", "Oil for frying"],
     steps: ["Shape the mince into four patties.", "Grill for four minutes a side.", "Cut the potatoes into batons.", "Fry twice until crisp."],
     stepGroups: ["Burgers", "Fries"]
