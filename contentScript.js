@@ -29,6 +29,7 @@
     checkedIngredients: new Set(carried?.checkedIngredients || []),
     doneSteps: new Set(carried?.doneSteps || []),
     scale: carried?.scale ?? 1,
+    keepAwake: carried?.keepAwake ?? true,
     wakeLock: null,
     previousFocus: null,
     previousHtmlOverflow: "",
@@ -684,18 +685,19 @@
 
   // chrome.storage throws if the extension was reloaded since injection;
   // preferences are a convenience, so failures are ignored.
-  function loadScale() {
+  function loadPrefs() {
     try {
-      chrome.storage.local.get("scale", (data) => {
-        if (chrome.runtime.lastError) return;
+      chrome.storage.local.get(["scale", "keepAwake"], (data) => {
+        if (chrome.runtime.lastError || !state.active) return;
         if (typeof data?.scale === "number") applyScale(data.scale, false);
+        if (typeof data?.keepAwake === "boolean") setKeepAwake(data.keepAwake, false);
       });
     } catch {}
   }
 
-  function saveScale() {
+  function savePref(key, value) {
     try {
-      chrome.storage.local.set({ scale: state.scale });
+      chrome.storage.local.set({ [key]: value });
     } catch {}
   }
 
@@ -706,42 +708,72 @@
       state.shadow.querySelector("[data-action='smaller']").disabled = state.scale <= MIN_SCALE;
       state.shadow.querySelector("[data-action='larger']").disabled = state.scale >= MAX_SCALE;
     }
-    if (persist) saveScale();
+    if (persist) savePref("scale", state.scale);
   }
 
   /* ------------------------------------------------------------------ */
   /* Screen wake lock: keep the screen on while cooking                  */
   /* ------------------------------------------------------------------ */
 
+  const WAKE_LOCK_SUPPORTED = "wakeLock" in navigator;
+
   async function acquireWakeLock() {
-    if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+    if (!WAKE_LOCK_SUPPORTED || state.wakeLock || document.visibilityState !== "visible") return;
+    let lock;
     try {
-      state.wakeLock = await navigator.wakeLock.request("screen");
-      updateWakeIndicator(true);
-      state.wakeLock.addEventListener("release", () => {
-        state.wakeLock = null;
-        updateWakeIndicator(false);
-      });
+      lock = await navigator.wakeLock.request("screen");
     } catch {
-      updateWakeIndicator(false);
+      // Refused, e.g. battery saver or a page without HTTPS.
+      updateWakeButton();
+      return;
     }
+    // The toggle may have been switched off (or the overlay closed) while
+    // the request was pending.
+    if (!state.active || !state.keepAwake || state.wakeLock) {
+      lock.release().catch(() => {});
+      return;
+    }
+    state.wakeLock = lock;
+    lock.addEventListener("release", () => {
+      if (state.wakeLock === lock) state.wakeLock = null;
+      updateWakeButton();
+    });
+    updateWakeButton();
   }
 
   function releaseWakeLock() {
-    if (state.wakeLock) {
-      state.wakeLock.release().catch(() => {});
-      state.wakeLock = null;
-    }
+    const lock = state.wakeLock;
+    state.wakeLock = null;
+    if (lock) lock.release().catch(() => {});
+    updateWakeButton();
   }
 
-  function updateWakeIndicator(on) {
-    const el = state.shadow?.querySelector(".cm-wake");
-    if (el) el.hidden = !on;
+  function setKeepAwake(on, persist = true) {
+    state.keepAwake = on;
+    if (on) acquireWakeLock();
+    else releaseWakeLock();
+    updateWakeButton();
+    if (persist) savePref("keepAwake", on);
+  }
+
+  // The switch shows your choice; the dot lights up only while Chrome is
+  // actually keeping the screen on.
+  function updateWakeButton() {
+    const button = state.shadow?.querySelector(".cm-wake");
+    if (!button) return;
+    const held = !!state.wakeLock;
+    button.setAttribute("aria-pressed", String(state.keepAwake));
+    button.classList.toggle("is-held", held);
+    button.title = !state.keepAwake
+      ? "Screen follows your normal sleep settings. Click to keep it on."
+      : held
+        ? "Your screen will stay on while Chef's Mode is open. Click to turn off."
+        : "Chrome isn't keeping the screen on right now (e.g. battery saver). Click to turn off.";
   }
 
   function onVisibilityChange() {
     // The browser drops the lock when the tab is hidden; take it back.
-    if (state.active && document.visibilityState === "visible" && !state.wakeLock) {
+    if (state.active && state.keepAwake && document.visibilityState === "visible") {
       acquireWakeLock();
     }
   }
@@ -815,8 +847,9 @@
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     shadow.querySelector(".cm-close").focus({ preventScroll: true });
-    loadScale();
-    acquireWakeLock();
+    updateWakeButton();
+    loadPrefs();
+    if (state.keepAwake) acquireWakeLock();
   }
 
   function close() {
@@ -889,7 +922,19 @@
       h(
         "div",
         { class: "cm-tools" },
-        h("span", { class: "cm-wake", hidden: true, title: "Your screen will stay on while Chef's Mode is open", text: "Screen on" }),
+        WAKE_LOCK_SUPPORTED
+          ? h(
+              "button",
+              {
+                class: "cm-tool cm-wake",
+                "aria-label": "Keep screen on",
+                "aria-pressed": String(state.keepAwake),
+                onclick: () => setKeepAwake(!state.keepAwake)
+              },
+              h("span", { class: "cm-wake-label", text: "Keep screen on" }),
+              h("span", { class: "cm-switch", "aria-hidden": "true" })
+            )
+          : null,
         h("button", {
           class: "cm-tool",
           "data-action": "smaller",
@@ -1260,23 +1305,41 @@
       flex-shrink: 0;
     }
 
-    .cm-wake {
+    /* "Keep screen on" switch. Outlined while it's switched on; filled
+       solid while Chrome is actually keeping the screen on. */
+    .cm-tool.cm-wake {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-right: 8px;
+      padding: 0 10px;
       font-size: 14px;
       text-transform: lowercase;
       color: var(--cm-muted);
-      margin-right: 12px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
     }
-    .cm-wake[hidden] { display: none; }
-    .cm-wake::before {
+    .cm-tool.cm-wake[aria-pressed="true"] { color: var(--cm-fg); }
+
+    .cm-switch {
+      position: relative;
+      width: 30px;
+      height: 18px;
+      border: 1.5px solid var(--cm-muted);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .cm-switch::after {
       content: "";
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--cm-accent);
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 11px;
+      height: 11px;
+      background: var(--cm-muted);
+      transition: transform 0.15s ease, background 0.15s ease;
     }
+    .cm-wake[aria-pressed="true"] .cm-switch { border-color: var(--cm-fg); }
+    .cm-wake[aria-pressed="true"] .cm-switch::after { transform: translateX(12px); background: var(--cm-fg); }
+    .cm-wake.is-held .cm-switch { background: var(--cm-fg); }
+    .cm-wake.is-held .cm-switch::after { background: var(--cm-bg); }
 
     .cm-tool {
       font: inherit;
@@ -1528,7 +1591,8 @@
       .cm-toolbar { padding: 8px 16px; }
       .cm-card { padding: 20px 16px 64px; gap: 32px; }
       .cm-hero { aspect-ratio: 16 / 9; }
-      .cm-wake { display: none; }
+      .cm-wake-label { display: none; }
+      .cm-wake { margin-right: 0; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1547,7 +1611,8 @@
       shape: state.shape,
       checkedIngredients: Array.from(state.checkedIngredients),
       doneSteps: Array.from(state.doneSteps),
-      scale: state.scale
+      scale: state.scale,
+      keepAwake: state.keepAwake
     };
   }
 
