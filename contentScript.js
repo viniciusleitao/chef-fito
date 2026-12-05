@@ -1168,9 +1168,6 @@
       return section;
     }
 
-    // Only the first method list needs the hint.
-    if (startIndex === 0) section.append(h("p", { class: "cm-hint", text: "Tap a step to mark it done." }));
-
     let stepIndex = startIndex;
     for (const group of groups) {
       if (group.name && groups.length > 1) section.append(h("h3", { text: group.name }));
@@ -1220,7 +1217,7 @@
       const set = el.dataset.progress === "ingredients" ? state.checkedIngredients : state.doneSteps;
       let n = 0;
       for (const i of set) if (i >= start && i < start + count) n++;
-      el.textContent = n ? `${n}/${count}` : "";
+      el.textContent = count ? `${n}/${count}` : "";
     });
 
     // In each method list, highlight the first step that isn't done yet
