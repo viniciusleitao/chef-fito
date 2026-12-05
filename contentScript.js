@@ -1204,12 +1204,14 @@
       z-index: 2147483647 !important;
       display: block !important;
       --cm-scale: 1;
-      --cm-bg: #1f1f1f;
-      --cm-fg: #ffffff;
-      --cm-muted: rgba(255, 255, 255, 0.62);
-      --cm-faint: rgba(255, 255, 255, 0.14);
-      --cm-accent: #ffd27a;
-      --cm-font: ui-monospace, "SF Mono", "Roboto Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      /* Warm cream background, tomato-red text */
+      --cm-bg: #fbf1ea;
+      --cm-fg: #c23a1c;
+      --cm-muted: rgba(194, 58, 28, 0.7);
+      --cm-faint: rgba(194, 58, 28, 0.22);
+      --cm-tint: rgba(194, 58, 28, 0.06);
+      --cm-accent: #c23a1c;
+      --cm-font: "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -1237,15 +1239,14 @@
       justify-content: space-between;
       gap: 16px;
       padding: 12px 24px;
-      background: rgba(31, 31, 31, 0.92);
+      background: rgba(251, 241, 234, 0.92);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--cm-faint);
     }
 
     .cm-source {
-      font-size: 12px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
+      font-size: 15px;
+      text-transform: lowercase;
       color: var(--cm-muted);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -1260,9 +1261,8 @@
     }
 
     .cm-wake {
-      font-size: 11px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
+      font-size: 14px;
+      text-transform: lowercase;
       color: var(--cm-muted);
       margin-right: 12px;
       display: inline-flex;
@@ -1284,7 +1284,7 @@
       color: var(--cm-fg);
       background: transparent;
       border: 1px solid transparent;
-      border-radius: 6px;
+      border-radius: 0;
       min-width: 40px;
       height: 40px;
       padding: 0 8px;
@@ -1309,9 +1309,9 @@
     }
 
     .cm-hero {
-      border-radius: 6px;
+      border-radius: 0;
       overflow: hidden;
-      background: #111;
+      background: var(--cm-tint);
       aspect-ratio: 16 / 6;
       max-height: 420px;
     }
@@ -1330,10 +1330,11 @@
 
     .cm-title {
       margin: 0;
-      font-size: calc(clamp(28px, 3.4vw, 40px) * var(--cm-scale));
-      font-weight: 600;
-      line-height: 1.15;
-      letter-spacing: 0.01em;
+      font-size: calc(clamp(40px, 5.6vw, 76px) * var(--cm-scale));
+      font-weight: 400;
+      line-height: 0.98;
+      letter-spacing: -0.04em;
+      text-transform: lowercase;
       text-wrap: balance;
     }
 
@@ -1342,12 +1343,11 @@
       flex-wrap: wrap;
       gap: 16px 48px;
       margin: 0;
-      text-transform: uppercase;
-      letter-spacing: 0.2em;
+      text-transform: lowercase;
     }
-    .cm-meta-item { display: flex; flex-direction: column; gap: 4px; }
-    .cm-meta dt { font-size: 11px; color: var(--cm-muted); }
-    .cm-meta dd { margin: 0; font-size: calc(14px * var(--cm-scale)); }
+    .cm-meta-item { display: flex; flex-direction: column; gap: 2px; }
+    .cm-meta dt { font-size: 15px; color: var(--cm-muted); }
+    .cm-meta dd { margin: 0; font-size: calc(16px * var(--cm-scale)); }
 
     .cm-main {
       display: grid;
@@ -1364,23 +1364,21 @@
       margin: 0 0 16px;
       padding-bottom: 12px;
       border-bottom: 1px solid var(--cm-faint);
-      font-size: 13px;
+      font-size: 16px;
       font-weight: 400;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
+      text-transform: lowercase;
       color: var(--cm-muted);
     }
 
     h3 {
-      margin: 28px 0 8px;
-      font-size: calc(13px * var(--cm-scale));
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
+      margin: 32px 0 8px;
+      font-size: calc(16px * var(--cm-scale));
+      font-weight: 500;
+      text-transform: lowercase;
       color: var(--cm-accent);
     }
 
-    .cm-progress { letter-spacing: 0.08em; color: var(--cm-accent); }
+    .cm-progress { font-variant-numeric: tabular-nums; color: var(--cm-muted); }
 
     .cm-main.is-single { grid-template-columns: minmax(0, 1fr); }
 
@@ -1398,13 +1396,12 @@
     }
     .cm-jump-link {
       font: inherit;
-      font-size: 12px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
+      font-size: 15px;
+      text-transform: lowercase;
       color: var(--cm-fg);
       background: transparent;
       border: 1px solid var(--cm-faint);
-      border-radius: 999px;
+      border-radius: 0;
       padding: 8px 14px;
       cursor: pointer;
     }
@@ -1422,10 +1419,10 @@
       margin: 0 0 28px;
       padding: 0;
       border: 0;
-      font-size: calc(26px * var(--cm-scale));
-      font-weight: 600;
-      letter-spacing: 0.01em;
-      text-transform: none;
+      font-size: calc(32px * var(--cm-scale));
+      font-weight: 400;
+      letter-spacing: -0.03em;
+      text-transform: lowercase;
       color: var(--cm-accent);
     }
 
@@ -1433,11 +1430,11 @@
       list-style: none;
       margin: 0;
       padding: 0;
-      font-size: calc(18px * var(--cm-scale));
-      line-height: 1.55;
+      font-size: calc(19px * var(--cm-scale));
+      line-height: 1.4;
     }
 
-    .cm-ingredients li { padding: 6px 0; }
+    .cm-ingredients li { padding: 10px 0; }
 
     .cm-ingredient {
       display: flex;
@@ -1458,8 +1455,8 @@
       width: 1.3em;
       height: 1.3em;
       margin-top: 0.12em;
-      border: 2px solid #e3e3e3;
-      border-radius: 50%;
+      border: 2px solid var(--cm-fg);
+      border-radius: 0;
       display: grid;
       place-items: center;
       transition: background 0.12s ease, border-color 0.12s ease;
@@ -1478,31 +1475,34 @@
     .cm-steps li.is-done {
       color: var(--cm-muted);
       text-decoration: line-through;
-      text-decoration-color: rgba(255, 255, 255, 0.35);
+      text-decoration-thickness: 1px;
+      text-decoration-color: rgba(194, 58, 28, 0.5);
     }
 
     .cm-steps { counter-reset: cm-step; }
     .cm-steps li {
       counter-increment: cm-step;
       position: relative;
-      padding: 10px 12px 10px 3em;
+      padding: 18px 12px 18px 3em;
       margin: 0 -12px;
-      border-radius: 6px;
+      border-radius: 0;
       cursor: pointer;
       transition: background 0.12s ease, color 0.12s ease;
     }
-    .cm-steps li:hover { background: rgba(255, 255, 255, 0.05); }
+    .cm-steps li + li { border-top: 1px solid var(--cm-faint); }
+    .cm-steps li:hover { background: var(--cm-tint); }
     .cm-steps li::before {
       content: counter(cm-step) ".";
       position: absolute;
       left: 12px;
-      top: 10px;
+      top: 18px;
       width: 1.8em;
       text-align: right;
-      font-weight: 600;
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
     }
     .cm-steps li.is-current {
-      background: rgba(255, 210, 122, 0.1);
+      background: rgba(194, 58, 28, 0.08);
       box-shadow: inset 3px 0 0 var(--cm-accent);
     }
     .cm-steps li.is-current::before { color: var(--cm-accent); }

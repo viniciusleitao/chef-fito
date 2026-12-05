@@ -9,7 +9,7 @@ Works on recipe sites in multiple languages (English, Portuguese, Spanish) and f
 Recipe sites are full of filler. Chef's Mode:
 
 - **Reads the recipe** from the page using Schema.org data when available, or by finding common patterns (ingredients list, instructions, main image).
-- **Opens a full-screen overlay** with a dark, high-contrast layout so you can read from a distance while cooking.
+- **Opens a full-screen overlay** with a warm cream background, tomato-red text and large type so you can read from a distance while cooking.
 - **Lets you tick off ingredients** and **tap steps to mark them done**; the next step is highlighted, and your progress is kept if you close and reopen on the same page.
 - **Keeps your screen on** while the overlay is open, so it doesn't lock with flour on your hands.
 - **Adjustable text size** (A− / A+), remembered between recipes.
