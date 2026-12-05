@@ -17,9 +17,6 @@
   "schema": {
     "name": "Tortilla de patatas al horno",
     "ingredients": 4,
-    "steps": 10
-  },
-  "notes": [
-    "Page's Recipe data has 10 steps; Chef's Mode shows 5."
-  ]
+    "steps": 5
+  }
 }

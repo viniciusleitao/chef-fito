@@ -27,6 +27,12 @@ const CASES = {
     steps: ["Shape the mince into four patties.", "Grill for four minutes a side.", "Cut the potatoes into batons.", "Fry twice until crisp."],
     stepGroups: ["Burgers", "Fries"]
   },
+  "jsonld-nested-directions": {
+    title: "Panqueca",
+    ingredients: ["1 xícara de leite", "1 xícara de farinha", "2 ovos"],
+    steps: ["Bata o leite, os ovos e a farinha.", "Unte a frigideira.", "Recheie e enrole."],
+    stepGroups: ["Para a massa", "Para servir"]
+  },
   "jsonld-html-strings": {
     title: "Brigadeiro",
     meta: { Serves: "30 unidades" },

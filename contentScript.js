@@ -231,13 +231,20 @@
       const types = [].concat(item["@type"] || []);
       const isSection =
         types.includes("HowToSection") ||
-        (Array.isArray(item.itemListElement) && typeof item.text !== "string");
+        (!types.includes("HowToStep") && Array.isArray(item.itemListElement) && typeof item.text !== "string");
 
       if (isSection) {
         flush();
         current.name = cleanText(item.name) || null;
         walk(item.itemListElement);
         flush();
+        return;
+      }
+
+      // A HowToStep may hold its text in nested HowToDirection items
+      // (tips alongside them are not steps).
+      if (typeof item.text !== "string" && item.itemListElement) {
+        walk([].concat(item.itemListElement).filter((x) => ![].concat(x?.["@type"] || []).includes("HowToTip")));
         return;
       }
 

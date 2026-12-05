@@ -5,7 +5,8 @@
   "scripts": {
     "test": "playwright test --trace off",
     "test:live": "LIVE=1 playwright test --project=live --trace off",
-    "capture": "node tests/tools/capture.mjs"
+    "capture": "node tests/tools/capture.mjs",
+    "redraft": "node tests/tools/redraft.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"

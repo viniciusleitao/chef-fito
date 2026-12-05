@@ -160,8 +160,10 @@ export function schemaSummary(html) {
     if (!v) return 0;
     if (typeof v === "string") return v.split(/<\/p>|<br\s*\/?>|\n+/i).filter((s) => s.replace(/<[^>]+>/g, "").trim()).length;
     if (Array.isArray(v)) return v.reduce((n, x) => n + countSteps(x), 0);
-    if (Array.isArray(v.itemListElement)) return countSteps(v.itemListElement);
-    return countSteps(v.text || v.description || v.name || "");
+    if ([].concat(v["@type"] || []).includes("HowToTip")) return 0;
+    if (typeof v.text === "string") return countSteps(v.text);
+    if (v.itemListElement) return countSteps(v.itemListElement);
+    return countSteps(v.description || v.name || "");
   };
   for (const [, body] of blocks) {
     let json; try { json = JSON.parse(body); } catch { continue; }
