@@ -841,6 +841,52 @@
     "..X...."
   ];
 
+  // Text size: a pixel "A" with a minus or a plus.
+  const PIXEL_SMALLER = [
+    ".XXX.....",
+    "X...X....",
+    "X...X....",
+    "XXXXX.XXX",
+    "X...X....",
+    "X...X....",
+    "X...X...."
+  ];
+
+  const PIXEL_LARGER = [
+    ".XXX.....",
+    "X...X....",
+    "X...X..X.",
+    "XXXXX.XXX",
+    "X...X..X.",
+    "X...X....",
+    "X...X...."
+  ];
+
+  // Keep screen on: a hollow sun when off, a solid one when on.
+  const PIXEL_SUN_OFF = [
+    "....X....",
+    ".X.....X.",
+    "...XXX...",
+    "..X...X..",
+    "X.X...X.X",
+    "..X...X..",
+    "...XXX...",
+    ".X.....X.",
+    "....X...."
+  ];
+
+  const PIXEL_SUN_ON = [
+    "....X....",
+    ".X.....X.",
+    "...XXX...",
+    "..XXXXX..",
+    "X.XXXXX.X",
+    "..XXXXX..",
+    "...XXX...",
+    ".X.....X.",
+    "....X...."
+  ];
+
   const PIXEL_CLOSE = [
     "X.....X",
     ".X...X.",
@@ -938,7 +984,9 @@
     window.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("visibilitychange", onVisibilityChange);
 
-    shadow.querySelector(".cm-close").focus({ preventScroll: true });
+    // Focus the panel itself: keyboard scrolling works straight away and no
+    // focus ring appears on a button nobody pressed.
+    shadow.querySelector(".cm-shell").focus({ preventScroll: true });
     updateWakeButton();
     loadPrefs();
     if (state.keepAwake) acquireWakeLock();
@@ -1033,26 +1081,37 @@
                 "aria-pressed": String(state.keepAwake),
                 onclick: () => setKeepAwake(!state.keepAwake)
               },
-              h("span", { class: "cm-wake-label", text: "Keep screen on" }),
-              h("span", { class: "cm-switch", "aria-hidden": "true" })
+              h(
+                "span",
+                { class: "cm-wake-icon" },
+                pixelGlyph(PIXEL_SUN_OFF, "cm-sun-off"),
+                pixelGlyph(PIXEL_SUN_ON, "cm-sun-on")
+              ),
+              h("span", { class: "cm-wake-label", text: "Keep screen on" })
             )
           : null,
-        h("button", {
-          class: "cm-tool",
-          "data-action": "smaller",
-          "aria-label": "Smaller text",
-          title: "Smaller text",
-          text: "A\u2212",
-          onclick: () => applyScale(state.scale - SCALE_STEP)
-        }),
-        h("button", {
-          class: "cm-tool cm-tool-large",
-          "data-action": "larger",
-          "aria-label": "Larger text",
-          title: "Larger text",
-          text: "A+",
-          onclick: () => applyScale(state.scale + SCALE_STEP)
-        }),
+        h(
+          "button",
+          {
+            class: "cm-tool cm-size",
+            "data-action": "smaller",
+            "aria-label": "Smaller text",
+            title: "Smaller text",
+            onclick: () => applyScale(state.scale - SCALE_STEP)
+          },
+          pixelGlyph(PIXEL_SMALLER)
+        ),
+        h(
+          "button",
+          {
+            class: "cm-tool cm-size",
+            "data-action": "larger",
+            "aria-label": "Larger text",
+            title: "Larger text",
+            onclick: () => applyScale(state.scale + SCALE_STEP)
+          },
+          pixelGlyph(PIXEL_LARGER)
+        ),
         h(
           "button",
           {
@@ -1080,9 +1139,12 @@
       );
     }
 
+    // The photo is a thumbnail beside the title, so the ingredients and
+    // method stay on the first screen.
     const header = h(
       "header",
-      { class: "cm-header" },
+      { class: hero ? "cm-header has-hero" : "cm-header" },
+      hero,
       h("h1", { class: "cm-title", id: "cm-title", text: recipe.title || "Recipe" }),
       metaItems.length
         ? h(
@@ -1131,9 +1193,9 @@
 
     return h(
       "div",
-      { class: "cm-shell" },
+      { class: "cm-shell", tabindex: "-1" },
       toolbar,
-      h("div", { class: "cm-card" }, hero, header, main, finish)
+      h("div", { class: "cm-card" }, header, main, finish)
     );
   }
 
@@ -1371,6 +1433,8 @@
       /* Warm cream background, tomato-red text */
       --cm-bg: #fbf1ea;
       --cm-fg: #c23a1c;
+      /* Faded red means "done" (ticked ingredients, finished steps). Labels
+         use full red, which is the lightest red that stays readable. */
       --cm-muted: rgba(194, 58, 28, 0.7);
       --cm-faint: rgba(194, 58, 28, 0.22);
       --cm-tint: rgba(194, 58, 28, 0.06);
@@ -1393,6 +1457,7 @@
       font-family: var(--cm-font);
       font-size: 16px;
       line-height: 1.4;
+      outline: none;
       text-align: left;
       -webkit-font-smoothing: antialiased;
     }
@@ -1439,7 +1504,6 @@
     .cm-source {
       font-size: 13px;
       text-transform: lowercase;
-      color: var(--cm-muted);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -1452,42 +1516,23 @@
       flex-shrink: 0;
     }
 
-    /* "Keep screen on" switch. Outlined while it's switched on; filled
-       solid while Chrome is actually keeping the screen on. */
+    /* "Keep screen on": a hollow sun when off, a solid sun when on, and a
+       filled red tile while Chrome is actually keeping the screen on. */
     .cm-tool.cm-wake {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       margin-right: 8px;
       padding: 0 10px;
       font-size: 14px;
       text-transform: lowercase;
-      color: var(--cm-muted);
     }
-    .cm-tool.cm-wake[aria-pressed="true"] { color: var(--cm-fg); }
-
-    .cm-switch {
-      position: relative;
-      width: 30px;
-      height: 18px;
-      border: 2px solid var(--cm-muted);
-      transition: background 0.15s ease, border-color 0.15s ease;
-    }
-    .cm-switch::after {
-      content: "";
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      width: 10px;
-      height: 10px;
-      background: var(--cm-muted);
-      /* Snaps across in steps, like a sprite moving pixel by pixel. */
-      transition: transform 0.15s steps(3, end), background 0.15s ease;
-    }
-    .cm-wake[aria-pressed="true"] .cm-switch { border-color: var(--cm-fg); }
-    .cm-wake[aria-pressed="true"] .cm-switch::after { transform: translateX(12px); background: var(--cm-fg); }
-    .cm-wake.is-held .cm-switch { background: var(--cm-fg); }
-    .cm-wake.is-held .cm-switch::after { background: var(--cm-bg); }
+    .cm-wake-icon { display: grid; }
+    .cm-wake-icon svg { grid-area: 1 / 1; width: 18px; height: 18px; }
+    .cm-wake .cm-sun-on,
+    .cm-wake[aria-pressed="true"] .cm-sun-off { display: none; }
+    .cm-wake[aria-pressed="true"] .cm-sun-on { display: block; }
+    .cm-tool.cm-wake.is-held { background: var(--cm-fg); color: var(--cm-bg); }
 
     .cm-tool {
       font: inherit;
@@ -1501,10 +1546,11 @@
       padding: 0 8px;
       cursor: pointer;
     }
-    .cm-tool-large { font-size: 18px; }
+    .cm-tool { display: inline-grid; place-items: center; }
+    .cm-size svg { width: 18px; height: 14px; }
     .cm-tool:hover:not([disabled]) { background: var(--cm-faint); }
+    .cm-tool.cm-wake.is-held:hover { background: var(--cm-fg); opacity: 0.85; }
     .cm-tool[disabled] { opacity: 0.35; cursor: default; }
-    .cm-close { display: inline-grid; place-items: center; }
     .cm-close svg { width: 14px; height: 14px; }
 
     :focus { outline: none; }
@@ -1520,24 +1566,32 @@
       gap: 48px;
     }
 
+    .cm-header {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .cm-header.has-hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(180px, 24vw, 300px);
+      grid-template-rows: auto 1fr;
+      column-gap: 48px;
+      row-gap: 24px;
+      align-items: start;
+    }
+    .cm-header.has-hero .cm-hero { grid-column: 2; grid-row: 1 / span 2; }
+
     .cm-hero {
-      border-radius: 0;
       overflow: hidden;
       background: var(--cm-tint);
-      aspect-ratio: 16 / 6;
-      max-height: 420px;
+      aspect-ratio: 4 / 3;
     }
     .cm-hero img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
-    }
-
-    .cm-header {
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
     }
 
     .cm-title {
@@ -1558,7 +1612,7 @@
       text-transform: lowercase;
     }
     .cm-meta-item { display: flex; flex-direction: column; gap: 2px; }
-    .cm-meta dt { font-size: 15px; color: var(--cm-muted); }
+    .cm-meta dt { font-size: 15px; }
     .cm-meta dd { margin: 0; font-size: calc(16px * var(--cm-scale)); color: var(--cm-ink); }
 
     .cm-main {
@@ -1576,10 +1630,10 @@
       margin: 0 0 16px;
       padding-bottom: 12px;
       border-bottom: 1px solid var(--cm-faint);
-      font-size: 16px;
-      font-weight: 400;
+      font-size: calc(20px * var(--cm-scale));
+      font-weight: 500;
       text-transform: lowercase;
-      color: var(--cm-muted);
+      color: var(--cm-fg);
     }
 
     h3 {
@@ -1590,7 +1644,7 @@
       color: var(--cm-accent);
     }
 
-    .cm-progress { font-variant-numeric: tabular-nums; color: var(--cm-muted); }
+    .cm-progress { font-size: 15px; font-weight: 400; font-variant-numeric: tabular-nums; }
 
     .cm-main.is-single { grid-template-columns: minmax(0, 1fr); }
 
@@ -1667,7 +1721,7 @@
       width: 1.3em;
       height: 1.3em;
       margin-top: 0.12em;
-      border: 2px solid var(--cm-fg);
+      border: 2px solid var(--cm-ink);
       border-radius: 0;
       display: grid;
       place-items: center;
@@ -1686,8 +1740,10 @@
 
     .cm-ingredient-text { color: var(--cm-ink); }
 
-    .is-done .cm-ingredient-text,
-    .cm-steps li.is-done {
+    /* Used-up ingredients are struck through; finished steps just fade, so
+       long steps don't turn into a block of crossed-out lines. */
+    .cm-steps li.is-done { color: var(--cm-muted); }
+    .is-done .cm-ingredient-text {
       color: var(--cm-muted);
       text-decoration: line-through;
       text-decoration-thickness: 1px;
@@ -1725,8 +1781,7 @@
     .cm-steps li:not(.is-done)::before { color: var(--cm-accent); }
 
     .cm-hint, .cm-empty, .cm-muted {
-      font-size: 13px;
-      color: var(--cm-muted);
+      font-size: 15px;
       margin: 0 0 8px;
     }
 
@@ -1757,7 +1812,10 @@
     @media (max-width: 600px) {
       .cm-toolbar { padding: 8px 16px; }
       .cm-card { padding: 20px 16px 64px; gap: 32px; }
-      .cm-hero { aspect-ratio: 16 / 9; }
+      /* Thumbnail beside the title only; the times use the full width. */
+      .cm-header.has-hero { grid-template-columns: minmax(0, 1fr) 96px; column-gap: 16px; }
+      .cm-header.has-hero .cm-hero { grid-row: 1; }
+      .cm-header.has-hero .cm-meta { grid-column: 1 / -1; }
       .cm-wake-label { display: none; }
       .cm-wake { margin-right: 0; }
     }
