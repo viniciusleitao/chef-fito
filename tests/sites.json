@@ -93,12 +93,12 @@
       "url": "https://www.750g.com/gateau-au-chocolat-r1398.htm"
     },
     {
-      "id": "cuisineaz",
+      "id": "ptitchef",
       "country": "fr",
-      "name": "Cuisine AZ",
+      "name": "Ptitchef",
       "discover": {
-        "from": "https://www.cuisineaz.com/",
-        "match": "^https://www\\.cuisineaz\\.com/recettes/[^/]+\\.aspx$"
+        "from": "https://www.ptitchef.com/",
+        "match": "^https://www\\.ptitchef\\.com/recettes/.+-fid-\\d+$"
       }
     },
     {
@@ -129,12 +129,12 @@
       "url": "https://www.hogarmania.com/cocina/recetas/tortilla-de-patatas-al-horno.html"
     },
     {
-      "id": "recetasderechupete",
+      "id": "bonviveur",
       "country": "es",
-      "name": "Recetas de Rechupete",
+      "name": "Bon Viveur",
       "discover": {
-        "from": "https://www.recetasderechupete.com/",
-        "match": "^https://(www\\.)?recetasderechupete\\.com/[a-z0-9-]+/\\d+/?$"
+        "from": "https://www.bonviveur.es/",
+        "match": "^https://www\\.bonviveur\\.es/recetas/[a-z0-9-]+$"
       }
     },
     {
@@ -217,12 +217,12 @@
       "url": "https://www.receitasnestle.com.br/receitas/brigadeiro"
     },
     {
-      "id": "anamariabraga",
+      "id": "cybercook",
       "country": "br",
-      "name": "Ana Maria Braga",
+      "name": "CyberCook",
       "discover": {
-        "from": "https://anamariabraga.globo.com/",
-        "match": "^https://anamariabraga\\.globo\\.com/receita/.+"
+        "from": "https://cybercook.com.br/",
+        "match": "^https://(www\\.)?cybercook\\.com\\.br/receitas/.+"
       }
     },
     {
@@ -237,7 +237,7 @@
       "name": "Teleculinária",
       "discover": {
         "from": "https://teleculinaria.pt/todas-as-receitas/",
-        "match": "^https://(www\\.)?teleculinaria\\.pt/receitas/[^/]+/[^/]+/?$"
+        "match": "^https://(www\\.)?teleculinaria\\.pt/[a-z0-9-]+/(([a-z0-9-]+)/)?$"
       }
     },
     {
@@ -262,12 +262,12 @@
       "url": "https://www.recipetineats.com/butter-chicken/"
     },
     {
-      "id": "taste",
+      "id": "womensweeklyfood",
       "country": "au",
-      "name": "taste.com.au",
+      "name": "Women's Weekly Food",
       "discover": {
-        "from": "https://www.taste.com.au/",
-        "match": "^https://www\\.taste\\.com\\.au/recipes/[^/]+/[^/]+/?$"
+        "from": "https://www.womensweeklyfood.com.au/",
+        "match": "^https://www\\.womensweeklyfood\\.com\\.au/recipe/.+"
       }
     },
     {
@@ -301,5 +301,5 @@
       "url": "https://www.archanaskitchen.com/recipe/butter-chicken-recipe-classic-indian-chicken-gravy"
     }
   ],
-  "_blocked": "Left out because they answer automated visits with HTTP 403: www.budgetbytes.com, www.deliciousmagazine.co.uk, www.fattoincasadabenedetta.it."
+  "_blocked": "Left out because they refuse automated visits (HTTP 403 or a bot-check page): www.budgetbytes.com, www.deliciousmagazine.co.uk, www.fattoincasadabenedetta.it, www.cuisineaz.com, anamariabraga.globo.com, www.taste.com.au. www.recetasderechupete.com was dropped because its homepage showed no links to its own recipes."
 }

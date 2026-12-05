@@ -84,8 +84,13 @@ export async function openRecipePage(page, site) {
   if (site.discover) {
     await visit(page, site.discover.from);
     const re = new RegExp(site.discover.match);
-    const links = await page.$$eval("a[href]", (as) => as.map((a) => a.href.split("#")[0].split("?")[0]));
-    const candidates = [...new Set(links.filter((href) => re.test(href)))].slice(0, 6);
+    // Menu, header and footer links are categories, not recipes: skip them.
+    const links = await page.$$eval("a[href]", (as) =>
+      as
+        .filter((a) => !a.closest("nav, header, footer, [role='navigation']"))
+        .map((a) => a.href.split("#")[0].split("?")[0])
+    );
+    const candidates = [...new Set(links.filter((href) => re.test(href)))].slice(0, 8);
     if (!candidates.length) {
       const host = new URL(site.discover.from).hostname.replace(/^www\./, "");
       const sample = [...new Set(links.filter((l) => l.includes(host)))].slice(0, 12);
