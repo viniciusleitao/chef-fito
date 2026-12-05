@@ -3,6 +3,6 @@
   <path id="outline" fill="#3d1209" d="M4 0h8v1h-8zM2 1h2v1h-2zM12 1h2v1h-2zM1 2h1v1h-1zM14 2h1v1h-1zM1 3h1v1h-1zM14 3h1v1h-1zM1 4h1v1h-1zM14 4h1v1h-1zM2 5h1v1h-1zM13 5h1v1h-1zM3 6h1v1h-1zM12 6h1v1h-1zM3 7h1v1h-1zM12 7h1v1h-1zM2 8h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM13 8h1v1h-1zM2 9h1v1h-1zM6 9h1v1h-1zM9 9h1v1h-1zM13 9h1v1h-1zM3 10h1v1h-1zM12 10h1v1h-1zM4 11h1v1h-1zM11 11h1v1h-1zM3 12h2v1h-2zM11 12h2v1h-2zM2 13h1v1h-1zM4 13h1v1h-1zM11 13h1v1h-1zM13 13h1v1h-1zM3 14h2v1h-2zM11 14h2v1h-2zM4 15h1v1h-1zM7 15h2v1h-2zM11 15h1v1h-1z"/>
   <path id="cream" fill="#fbf1ea" d="M4 1h8v1h-8zM2 2h11v1h-11zM2 3h11v1h-11zM3 4h9v1h-9zM5 5h6v1h-6zM5 12h6v1h-6zM5 13h6v1h-6zM5 14h5v1h-5z"/>
   <path id="skin" fill="#eec9bd" d="M13 2h1v1h-1zM13 3h1v1h-1zM2 4h1v1h-1zM12 4h2v1h-2zM3 5h2v1h-2zM11 5h2v1h-2zM5 7h6v1h-6zM3 8h3v1h-3zM7 8h2v1h-2zM10 8h3v1h-3zM3 9h3v1h-3zM7 9h2v1h-2zM10 9h3v1h-3zM5 10h6v1h-6zM6 11h1v1h-1zM9 11h1v1h-1zM3 13h1v1h-1zM12 13h1v1h-1zM10 14h1v1h-1z"/>
-  <path id="accent" fill="#d3715a" d="M4 6h8v1h-8zM7 11h2v1h-2zM5 15h2v1h-2zM9 15h2v1h-2z"/>
+  <path id="accent" fill="#c23a1c" d="M4 6h8v1h-8zM7 11h2v1h-2zM5 15h2v1h-2zM9 15h2v1h-2z"/>
   <path id="shade" fill="#e09f8b" d="M4 7h1v1h-1zM11 7h1v1h-1zM4 10h1v1h-1zM11 10h1v1h-1zM5 11h1v1h-1zM10 11h1v1h-1z"/>
 </svg>

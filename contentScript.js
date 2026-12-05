@@ -798,6 +798,73 @@
     return el;
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Pixel art                                                           */
+  /* ------------------------------------------------------------------ */
+
+  // Small pixel drawings are inline SVG rendered with crisp edges, so each
+  // pixel stays a hard square at any whole-number scale. They're built as
+  // DOM nodes (not data: URLs) so a page's CSP can't block them.
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  function pixelArt(width, height, layers, className) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("shape-rendering", "crispEdges");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    if (className) svg.setAttribute("class", className);
+    for (const [fill, d] of layers) {
+      const path = document.createElementNS(SVG_NS, "path");
+      path.setAttribute("fill", fill);
+      path.setAttribute("d", d);
+      svg.append(path);
+    }
+    return svg;
+  }
+
+  // One-colour glyph from rows of "X" (filled) and "." (empty), drawn in
+  // currentColor.
+  function pixelGlyph(rows, className) {
+    let d = "";
+    rows.forEach((row, y) => {
+      for (const m of row.matchAll(/X+/g)) d += `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`;
+    });
+    return pixelArt(rows[0].length, rows.length, [["currentColor", d]], className);
+  }
+
+  const PIXEL_CHECK = [
+    "......X",
+    ".....X.",
+    "X...X..",
+    ".X.X...",
+    "..X...."
+  ];
+
+  const PIXEL_CLOSE = [
+    "X.....X",
+    ".X...X.",
+    "..X.X..",
+    "...X...",
+    "..X.X..",
+    ".X...X.",
+    "X.....X"
+  ];
+
+  // The 16x16 chef from icons/icon.svg (keep the two in step; the toolbar
+  // PNGs are rendered from that file by tools/make_icons.py).
+  const CHEF_SPRITE = [
+    ["#3d1209", "M4 0h8v1h-8zM2 1h2v1h-2zM12 1h2v1h-2zM1 2h1v1h-1zM14 2h1v1h-1zM1 3h1v1h-1zM14 3h1v1h-1zM1 4h1v1h-1zM14 4h1v1h-1zM2 5h1v1h-1zM13 5h1v1h-1zM3 6h1v1h-1zM12 6h1v1h-1zM3 7h1v1h-1zM12 7h1v1h-1zM2 8h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM13 8h1v1h-1zM2 9h1v1h-1zM6 9h1v1h-1zM9 9h1v1h-1zM13 9h1v1h-1zM3 10h1v1h-1zM12 10h1v1h-1zM4 11h1v1h-1zM11 11h1v1h-1zM3 12h2v1h-2zM11 12h2v1h-2zM2 13h1v1h-1zM4 13h1v1h-1zM11 13h1v1h-1zM13 13h1v1h-1zM3 14h2v1h-2zM11 14h2v1h-2zM4 15h1v1h-1zM7 15h2v1h-2zM11 15h1v1h-1z"],
+    ["#fbf1ea", "M4 1h8v1h-8zM2 2h11v1h-11zM2 3h11v1h-11zM3 4h9v1h-9zM5 5h6v1h-6zM5 12h6v1h-6zM5 13h6v1h-6zM5 14h5v1h-5z"],
+    ["#eec9bd", "M13 2h1v1h-1zM13 3h1v1h-1zM2 4h1v1h-1zM12 4h2v1h-2zM3 5h2v1h-2zM11 5h2v1h-2zM5 7h6v1h-6zM3 8h3v1h-3zM7 8h2v1h-2zM10 8h3v1h-3zM3 9h3v1h-3zM7 9h2v1h-2zM10 9h3v1h-3zM5 10h6v1h-6zM6 11h1v1h-1zM9 11h1v1h-1zM3 13h1v1h-1zM12 13h1v1h-1zM10 14h1v1h-1z"],
+    ["#c23a1c", "M4 6h8v1h-8zM7 11h2v1h-2zM5 15h2v1h-2zM9 15h2v1h-2z"],
+    ["#e09f8b", "M4 7h1v1h-1zM11 7h1v1h-1zM4 10h1v1h-1zM11 10h1v1h-1zM5 11h1v1h-1zM10 11h1v1h-1z"]
+  ];
+
+  function chefSprite(className) {
+    return pixelArt(16, 16, CHEF_SPRITE, `cm-sprite ${className || ""}`.trim());
+  }
+
   function toggle() {
     if (state.active) close();
     else open();
@@ -942,7 +1009,12 @@
     const toolbar = h(
       "div",
       { class: "cm-toolbar" },
-      h("span", { class: "cm-source", text: location.hostname.replace(/^www\./, "") }),
+      h(
+        "div",
+        { class: "cm-brand" },
+        chefSprite(),
+        h("span", { class: "cm-source", text: location.hostname.replace(/^www\./, "") })
+      ),
       h(
         "div",
         { class: "cm-tools" },
@@ -975,13 +1047,16 @@
           text: "A+",
           onclick: () => applyScale(state.scale + SCALE_STEP)
         }),
-        h("button", {
-          class: "cm-tool cm-close",
-          "aria-label": "Close Chef's Mode",
-          title: "Close (Esc)",
-          text: "\u00d7",
-          onclick: close
-        })
+        h(
+          "button",
+          {
+            class: "cm-tool cm-close",
+            "aria-label": "Close Chef's Mode",
+            title: "Close (Esc)",
+            onclick: close
+          },
+          pixelGlyph(PIXEL_CLOSE)
+        )
       )
     );
 
@@ -1019,6 +1094,7 @@
       main = h(
         "div",
         { class: "cm-nothing" },
+        chefSprite("cm-sprite-large"),
         h("p", { text: "Couldn't find a recipe on this page." }),
         h("p", {
           class: "cm-muted",
@@ -1037,11 +1113,21 @@
           );
     }
 
+    // Shown once every step is ticked off (see updateProgress).
+    const finish = hasSteps
+      ? h(
+          "div",
+          { class: "cm-finish", hidden: true, role: "status" },
+          chefSprite("cm-sprite-large"),
+          h("p", { text: "All done. Enjoy!" })
+        )
+      : null;
+
     return h(
       "div",
       { class: "cm-shell" },
       toolbar,
-      h("div", { class: "cm-card" }, hero, header, main)
+      h("div", { class: "cm-card" }, hero, header, main, finish)
     );
   }
 
@@ -1170,7 +1256,7 @@
                 updateProgress();
               }
             }),
-            h("span", { class: "cm-check", "aria-hidden": "true" }),
+            h("span", { class: "cm-check", "aria-hidden": "true" }, pixelGlyph(PIXEL_CHECK)),
             h("span", { class: "cm-ingredient-text", text })
           )
         );
@@ -1256,6 +1342,12 @@
         if (isCurrent) currentSet = true;
       }
     });
+
+    const finish = state.shadow.querySelector(".cm-finish");
+    if (finish) {
+      const steps = Array.from(state.shadow.querySelectorAll(".cm-steps li[data-index]"));
+      finish.hidden = !steps.every((li) => state.doneSteps.has(Number(li.dataset.index)));
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -1310,6 +1402,17 @@
       border-bottom: 1px solid var(--cm-faint);
     }
 
+    .cm-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    /* Pixel art: sizes are whole multiples of the 16px sprite grid. */
+    .cm-sprite { display: block; flex-shrink: 0; width: 32px; height: 32px; }
+    .cm-sprite-large { width: 64px; height: 64px; }
+
     .cm-source {
       font-size: 15px;
       text-transform: lowercase;
@@ -1344,7 +1447,7 @@
       position: relative;
       width: 30px;
       height: 18px;
-      border: 1.5px solid var(--cm-muted);
+      border: 2px solid var(--cm-muted);
       transition: background 0.15s ease, border-color 0.15s ease;
     }
     .cm-switch::after {
@@ -1352,10 +1455,11 @@
       position: absolute;
       top: 2px;
       left: 2px;
-      width: 11px;
-      height: 11px;
+      width: 10px;
+      height: 10px;
       background: var(--cm-muted);
-      transition: transform 0.15s ease, background 0.15s ease;
+      /* Snaps across in steps, like a sprite moving pixel by pixel. */
+      transition: transform 0.15s steps(3, end), background 0.15s ease;
     }
     .cm-wake[aria-pressed="true"] .cm-switch { border-color: var(--cm-fg); }
     .cm-wake[aria-pressed="true"] .cm-switch::after { transform: translateX(12px); background: var(--cm-fg); }
@@ -1377,7 +1481,8 @@
     .cm-tool-large { font-size: 18px; }
     .cm-tool:hover:not([disabled]) { background: var(--cm-faint); }
     .cm-tool[disabled] { opacity: 0.35; cursor: default; }
-    .cm-close { font-size: 28px; line-height: 1; font-weight: 300; }
+    .cm-close { display: inline-grid; place-items: center; }
+    .cm-close svg { width: 14px; height: 14px; }
 
     :focus { outline: none; }
     :focus-visible { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
@@ -1545,14 +1650,15 @@
       place-items: center;
       transition: background 0.12s ease, border-color 0.12s ease;
     }
-    .cm-check::after {
-      content: "\\2713";
-      font-size: 0.8em;
+    /* Fixed at 2px per pixel so the glyph stays crisp at every text size. */
+    .cm-check svg {
+      width: 14px;
+      height: 10px;
       color: var(--cm-bg);
       opacity: 0;
     }
     .cm-ingredient input:checked + .cm-check { background: var(--cm-fg); border-color: var(--cm-fg); }
-    .cm-ingredient input:checked + .cm-check::after { opacity: 1; }
+    .cm-ingredient input:checked + .cm-check svg { opacity: 1; }
     .cm-ingredient input:focus-visible + .cm-check { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
 
     .is-done .cm-ingredient-text,
@@ -1587,7 +1693,7 @@
     }
     .cm-steps li.is-current {
       background: rgba(194, 58, 28, 0.08);
-      box-shadow: inset 3px 0 0 var(--cm-accent);
+      box-shadow: inset 4px 0 0 var(--cm-accent);
     }
     .cm-steps li.is-current::before { color: var(--cm-accent); }
 
@@ -1603,6 +1709,19 @@
       max-width: 40em;
     }
     .cm-nothing p { margin: 0 0 12px; }
+    .cm-nothing .cm-sprite { margin-bottom: 24px; }
+
+    .cm-finish {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding-top: 32px;
+      border-top: 1px solid var(--cm-faint);
+      font-size: calc(24px * var(--cm-scale));
+      text-transform: lowercase;
+    }
+    .cm-finish[hidden] { display: none; }
+    .cm-finish p { margin: 0; }
 
     @media (max-width: 900px) {
       .cm-main { grid-template-columns: minmax(0, 1fr); gap: 48px; }

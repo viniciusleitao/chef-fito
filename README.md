@@ -42,8 +42,8 @@ chefs-mode/
 ├── manifest.json       # Chrome extension manifest (Manifest V3)
 ├── background.js       # Toolbar click / shortcut: injects the content script
 ├── contentScript.js    # Recipe extraction + overlay UI and styles
-├── icons/              # Toolbar icons
-└── tools/make_icons.py # Regenerates the icons (no dependencies)
+├── icons/              # Chef sprite (icon.svg) and toolbar PNGs
+└── tools/make_icons.py # Renders the toolbar PNGs from icons/icon.svg
 ```
 
 ## Privacy
