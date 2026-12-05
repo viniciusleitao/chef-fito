@@ -1572,15 +1572,21 @@
       gap: 24px;
     }
 
+    /* When the photo is taller, title and times are centred on it as one
+       block (the two 1fr rows share the extra height). When a long title
+       makes the text taller, those rows collapse and the photo stays level
+       with the top of the title instead of drifting down the page. At equal
+       heights both rules give the same layout, so nothing jumps. */
     .cm-header.has-hero {
       display: grid;
       grid-template-columns: minmax(0, 1fr) clamp(180px, 24vw, 300px);
-      grid-template-rows: auto 1fr;
+      grid-template-rows: 1fr auto auto 1fr;
       column-gap: 48px;
-      row-gap: 24px;
-      align-items: start;
+      row-gap: 0;
     }
-    .cm-header.has-hero .cm-hero { grid-column: 2; grid-row: 1 / span 2; }
+    .cm-header.has-hero .cm-hero { grid-column: 2; grid-row: 1 / -1; align-self: start; }
+    .cm-header.has-hero .cm-title { grid-column: 1; grid-row: 2; }
+    .cm-header.has-hero .cm-meta { grid-column: 1; grid-row: 3; margin-top: 24px; }
 
     .cm-hero {
       overflow: hidden;
@@ -1602,6 +1608,10 @@
       letter-spacing: -0.04em;
       text-transform: lowercase;
       text-wrap: balance;
+      /* A word wider than the column (big text on a phone) breaks instead
+         of running under the photo. */
+      overflow-wrap: break-word;
+      hyphens: auto;
     }
 
     .cm-meta {
@@ -1813,10 +1823,15 @@
     @media (max-width: 600px) {
       .cm-toolbar { padding: 8px 16px; }
       .cm-card { padding: 20px 16px 64px; gap: 32px; }
+      /* The title is already the biggest text, so on phones it stays at
+         40px: any bigger and a long word no longer fits beside the
+         thumbnail. A+ still scales everything else. */
+      .cm-title { font-size: 40px; }
       /* Thumbnail beside the title only; the times use the full width. */
-      .cm-header.has-hero { grid-template-columns: minmax(0, 1fr) 96px; column-gap: 16px; }
-      .cm-header.has-hero .cm-hero { grid-row: 1; }
-      .cm-header.has-hero .cm-meta { grid-column: 1 / -1; }
+      .cm-header.has-hero { grid-template-columns: minmax(0, 1fr) 96px; grid-template-rows: auto auto; column-gap: 16px; }
+      .cm-header.has-hero .cm-hero { grid-row: 1; align-self: start; }
+      .cm-header.has-hero .cm-title { grid-row: 1; align-self: center; }
+      .cm-header.has-hero .cm-meta { grid-column: 1 / -1; grid-row: 2; }
       .cm-wake-label { display: none; }
       .cm-wake { margin-right: 0; }
     }
