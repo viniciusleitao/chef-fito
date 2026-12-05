@@ -93,8 +93,17 @@
   /* Extraction: Schema.org JSON-LD                                      */
   /* ------------------------------------------------------------------ */
 
-  // Section headings, most specific first (EN / PT / ES).
-  const INGREDIENT_TERMS = ["ingredients", "ingredientes", "ingredient", "ingrediente"];
+  // Section headings, most specific first (EN / PT / ES / FR / IT / DE / JA).
+  const INGREDIENT_TERMS = [
+    "ingredients",
+    "ingredientes",
+    "ingrédients",
+    "ingredienti",
+    "zutaten",
+    "材料",
+    "ingredient",
+    "ingrediente"
+  ];
   const STEP_TERMS = [
     "modo de preparo",
     "modo de preparação",
@@ -111,7 +120,17 @@
     "procedimiento",
     "procedure",
     "pasos",
-    "steps"
+    "steps",
+    // FR / IT / DE / JA. "Procedimento" comes before "preparazione" because
+    // Italian pages often label the prep time "Preparazione".
+    "préparation",
+    "étapes",
+    "procedimento",
+    "preparazione",
+    "zubereitung",
+    "anleitung",
+    "作り方",
+    "手順"
   ];
 
   function extractRecipe() {
@@ -469,7 +488,7 @@
   function extractIngredientsFallback() {
     let items;
 
-    // Heading-based heuristic (EN / PT / ES)
+    // Heading-based heuristic
     const heading = findHeadingLike(INGREDIENT_TERMS);
     if (heading) {
       items = collectListAfterHeading(heading, { prefer: "ul", minLength: 2 });
@@ -508,7 +527,7 @@
 
     let steps;
 
-    // Heading-based heuristic (EN / PT / ES)
+    // Heading-based heuristic
     const heading = findHeadingLike(STEP_TERMS);
     if (heading) {
       steps = collectListAfterHeading(heading, { prefer: "ol", minLength: 16, includeParagraphs: true });

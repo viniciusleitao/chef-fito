@@ -68,25 +68,21 @@ const CASES = {
     steps: ["Pela y corta las patatas en láminas finas y fríelas despacio.", "Bate los huevos, mezcla con las patatas y cuaja por ambos lados."]
   },
   "heuristic-fr": {
-    knownIssue: "French headings (Ingrédients / Préparation) are not recognised",
     title: "Quiche lorraine",
     ingredients: ["1 pâte brisée", "200 g de lardons", "3 œufs"],
     steps: ["Étalez la pâte dans le moule et piquez le fond avec une fourchette.", "Mélangez les œufs et la crème, ajoutez les lardons et enfournez 30 minutes."]
   },
   "heuristic-it": {
-    knownIssue: "Italian method heading (Procedimento) is not recognised",
     title: "Pasta alla carbonara",
     ingredients: ["320 g di spaghetti", "150 g di guanciale", "4 tuorli"],
     steps: ["Tagliate il guanciale a listarelle e rosolatelo in padella senza olio.", "Scolate la pasta al dente e mantecatela fuori dal fuoco con i tuorli."]
   },
   "heuristic-de": {
-    knownIssue: "German headings (Zutaten / Zubereitung) are not recognised",
     title: "Apfelkuchen",
     ingredients: ["250 g Mehl", "3 Äpfel", "125 g Butter"],
     steps: ["Butter, Zucker und Eier schaumig rühren, dann das Mehl unterheben.", "Äpfel in Spalten auf den Teig legen und 45 Minuten bei 175 Grad backen."]
   },
   "heuristic-ja": {
-    knownIssue: "Japanese headings (材料 / 作り方) are not recognised",
     title: "肉じゃが",
     ingredients: ["じゃがいも 3個", "牛肉 200g", "玉ねぎ 1個"],
     steps: ["じゃがいもは皮をむいて一口大に切り、水にさらしておきます。", "鍋に油を熱して牛肉と野菜を炒め、だしと調味料を加えて煮込みます。"]
