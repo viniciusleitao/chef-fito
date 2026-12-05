@@ -1,0 +1,57 @@
+# Saves fresh copies of the real recipe pages and pushes them to a new
+# branch (capture/<run number>), ready for you to review and open a PR.
+# Run it from Actions > capture > Run workflow.
+name: capture
+
+on:
+  workflow_dispatch:
+    inputs:
+      sites:
+        description: "Site ids or country codes, space separated (empty = every site without a saved copy)"
+        required: false
+        default: ""
+      force:
+        description: "Save again even if a copy exists"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Capture
+        continue-on-error: true
+        env:
+          SITES: ${{ inputs.sites }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: |
+          # shellcheck disable=SC2086
+          npm run capture -- $FORCE $SITES | tee capture.log
+      - name: Summary
+        if: always()
+        run: |
+          { echo '```'; cat capture.log 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Push to a branch
+        run: |
+          if [ -z "$(git status --porcelain tests/fixtures/sites)" ]; then
+            echo "Nothing new was saved."; exit 0
+          fi
+          branch="capture/${{ github.run_number }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add tests/fixtures/sites
+          git commit -m "Save recipe pages (capture run ${{ github.run_number }})"
+          git push origin "$branch"
+          echo "Pushed **$branch**. Review the .json files, then open a PR." >> "$GITHUB_STEP_SUMMARY"

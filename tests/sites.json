@@ -1,0 +1,295 @@
+{
+  "_comment": "Recipe sites to test, by country. 'url' is a known recipe page; 'discover' says where to find one (the first link matching 'match') when there is no url or it stops working. Saved copies live in tests/fixtures/sites/<country>/<id>.html.",
+  "sites": [
+    {
+      "id": "allrecipes",
+      "country": "us",
+      "name": "Allrecipes",
+      "discover": {
+        "from": "https://www.allrecipes.com/",
+        "match": "^https://www\\.allrecipes\\.com/recipe/\\d+/[^/]+/?$"
+      }
+    },
+    {
+      "id": "foodnetwork",
+      "country": "us",
+      "name": "Food Network",
+      "url": "https://www.foodnetwork.com/recipes/food-network-kitchen/classic-banana-bread-3361704",
+      "discover": {
+        "from": "https://www.foodnetwork.com/recipes",
+        "match": "^https://www\\.foodnetwork\\.com/recipes/[^/]+/[a-z0-9-]+-\\d+$"
+      }
+    },
+    {
+      "id": "seriouseats",
+      "country": "us",
+      "name": "Serious Eats",
+      "discover": {
+        "from": "https://www.seriouseats.com/",
+        "match": "^https://www\\.seriouseats\\.com/[a-z0-9-]+-recipe(-\\d+)?$"
+      }
+    },
+    {
+      "id": "simplyrecipes",
+      "country": "us",
+      "name": "Simply Recipes",
+      "discover": {
+        "from": "https://www.simplyrecipes.com/",
+        "match": "^https://www\\.simplyrecipes\\.com/(recipes/[a-z0-9_]+/|[a-z0-9-]+-recipe-\\d+)$"
+      }
+    },
+    {
+      "id": "budgetbytes",
+      "country": "us",
+      "name": "Budget Bytes",
+      "url": "https://www.budgetbytes.com/homemade-banana-bread/"
+    },
+    {
+      "id": "bbcgoodfood",
+      "country": "uk",
+      "name": "BBC Good Food",
+      "discover": {
+        "from": "https://www.bbcgoodfood.com/",
+        "match": "^https://www\\.bbcgoodfood\\.com/recipes/[a-z0-9-]+$"
+      }
+    },
+    {
+      "id": "jamieoliver",
+      "country": "uk",
+      "name": "Jamie Oliver",
+      "url": "https://www.jamieoliver.com/recipes/fruit/banana-bread/"
+    },
+    {
+      "id": "deliciousmagazine",
+      "country": "uk",
+      "name": "delicious.",
+      "url": "https://www.deliciousmagazine.co.uk/recipes/banana-bread/"
+    },
+    {
+      "id": "mob",
+      "country": "uk",
+      "name": "Mob",
+      "url": "https://www.mob.co.uk/recipes/lazy-butter-chicken"
+    },
+    {
+      "id": "marmiton",
+      "country": "fr",
+      "name": "Marmiton",
+      "discover": {
+        "from": "https://www.marmiton.org/",
+        "match": "^https://www\\.marmiton\\.org/recettes/recette_[^/]+\\.aspx$"
+      }
+    },
+    {
+      "id": "750g",
+      "country": "fr",
+      "name": "750g",
+      "url": "https://www.750g.com/gateau-au-chocolat-r1398.htm"
+    },
+    {
+      "id": "cuisineaz",
+      "country": "fr",
+      "name": "Cuisine AZ",
+      "discover": {
+        "from": "https://www.cuisineaz.com/",
+        "match": "^https://www\\.cuisineaz\\.com/recettes/[a-z0-9-]+-\\d+\\.aspx$"
+      }
+    },
+    {
+      "id": "journaldesfemmes",
+      "country": "fr",
+      "name": "Journal des Femmes Cuisine",
+      "discover": {
+        "from": "https://cuisine.journaldesfemmes.fr/",
+        "match": "^https://cuisine\\.journaldesfemmes\\.fr/recette/\\d+-[a-z0-9-]+$"
+      }
+    },
+    {
+      "id": "recetasgratis",
+      "country": "es",
+      "name": "RecetasGratis",
+      "url": "https://www.recetasgratis.net/receta-de-pollo-al-horno-con-limon-y-especias-59259.html"
+    },
+    {
+      "id": "directoalpaladar",
+      "country": "es",
+      "name": "Directo al Paladar",
+      "url": "https://www.directoalpaladar.com/recetas-de-legumbres-y-verduras/como-hacer-lentejas-guisadas-receta"
+    },
+    {
+      "id": "hogarmania",
+      "country": "es",
+      "name": "Hogarmania",
+      "url": "https://www.hogarmania.com/cocina/recetas/tortilla-de-patatas-al-horno.html"
+    },
+    {
+      "id": "recetasderechupete",
+      "country": "es",
+      "name": "Recetas de Rechupete",
+      "discover": {
+        "from": "https://www.recetasderechupete.com/",
+        "match": "^https://www\\.recetasderechupete\\.com/[a-z0-9-]+/\\d+/$"
+      }
+    },
+    {
+      "id": "giallozafferano",
+      "country": "it",
+      "name": "GialloZafferano",
+      "url": "https://ricette.giallozafferano.it/Lasagne-ricotta-e-spinaci.html"
+    },
+    {
+      "id": "cookist",
+      "country": "it",
+      "name": "Cookist",
+      "url": "https://www.cookist.it/ricetta-tiramisu/"
+    },
+    {
+      "id": "benedetta",
+      "country": "it",
+      "name": "Fatto in casa da Benedetta",
+      "url": "https://www.fattoincasadabenedetta.it/ricetta/pan-spagna/"
+    },
+    {
+      "id": "misya",
+      "country": "it",
+      "name": "Misya",
+      "url": "https://www.misya.info/ricetta/tiramisu.htm"
+    },
+    {
+      "id": "chefkoch",
+      "country": "de",
+      "name": "Chefkoch",
+      "discover": {
+        "from": "https://www.chefkoch.de/",
+        "match": "^https://www\\.chefkoch\\.de/rezepte/\\d+/[^/]+\\.html$"
+      }
+    },
+    {
+      "id": "lecker",
+      "country": "de",
+      "name": "Lecker",
+      "url": "https://www.lecker.de/einfacher-apfelkuchen-69347.html"
+    },
+    {
+      "id": "essenundtrinken",
+      "country": "de",
+      "name": "Essen & Trinken",
+      "url": "https://www.essen-und-trinken.de/rezepte/33783-rzpt-leckerer-apfelkuchen"
+    },
+    {
+      "id": "eatsmarter",
+      "country": "de",
+      "name": "EAT SMARTER",
+      "discover": {
+        "from": "https://eatsmarter.de/rezepte",
+        "match": "^https://eatsmarter\\.de/rezepte/[a-z0-9-]+$"
+      }
+    },
+    {
+      "id": "tudogostoso",
+      "country": "br",
+      "name": "TudoGostoso",
+      "discover": {
+        "from": "https://www.tudogostoso.com.br/",
+        "match": "^https://www\\.tudogostoso\\.com\\.br/receita/\\d+-[a-z0-9-]+\\.html$"
+      }
+    },
+    {
+      "id": "panelinha",
+      "country": "br",
+      "name": "Panelinha",
+      "url": "https://panelinha.com.br/receita/panqueca-de-carne-com-molho-branco",
+      "note": "Recipe in parts (dough, filling, assembly)"
+    },
+    {
+      "id": "receitasnestle",
+      "country": "br",
+      "name": "Receitas Nestlé",
+      "url": "https://www.receitasnestle.com.br/receitas/brigadeiro"
+    },
+    {
+      "id": "anamariabraga",
+      "country": "br",
+      "name": "Ana Maria Braga",
+      "discover": {
+        "from": "https://anamariabraga.globo.com/",
+        "match": "^https://anamariabraga\\.globo\\.com/receita/[a-z0-9-]+/?$"
+      }
+    },
+    {
+      "id": "pingodoce",
+      "country": "pt",
+      "name": "Pingo Doce",
+      "url": "https://www.pingodoce.pt/receitas/bacalhau-com-natas/"
+    },
+    {
+      "id": "teleculinaria",
+      "country": "pt",
+      "name": "Teleculinária",
+      "discover": {
+        "from": "https://www.teleculinaria.pt/",
+        "match": "^https://www\\.teleculinaria\\.pt/receitas/[a-z0-9-]+/[a-z0-9-]+/?$"
+      }
+    },
+    {
+      "id": "kiwilimon",
+      "country": "mx",
+      "name": "Kiwilimón",
+      "discover": {
+        "from": "https://www.kiwilimon.com/",
+        "match": "^https://www\\.kiwilimon\\.com/receta/[a-z0-9-]+/[a-z0-9-]+"
+      }
+    },
+    {
+      "id": "cocinadelirante",
+      "country": "mx",
+      "name": "Cocina Delirante",
+      "url": "https://www.cocinadelirante.com/receta/carne/receta-de-pollo-en-piezas-al-horno-con-limon-y-hierbas"
+    },
+    {
+      "id": "recipetineats",
+      "country": "au",
+      "name": "RecipeTin Eats",
+      "url": "https://www.recipetineats.com/butter-chicken/"
+    },
+    {
+      "id": "taste",
+      "country": "au",
+      "name": "taste.com.au",
+      "discover": {
+        "from": "https://www.taste.com.au/",
+        "match": "^https://www\\.taste\\.com\\.au/recipes/[a-z0-9-]+/[a-z0-9-]+$"
+      }
+    },
+    {
+      "id": "cookpad",
+      "country": "jp",
+      "name": "Cookpad",
+      "discover": {
+        "from": "https://cookpad.com/jp/search/%E3%82%AB%E3%83%AC%E3%83%BC",
+        "match": "^https://cookpad\\.com/jp/recipes/\\d+"
+      }
+    },
+    {
+      "id": "delishkitchen",
+      "country": "jp",
+      "name": "DELISH KITCHEN",
+      "url": "https://delishkitchen.tv/recipes/199057563545764991"
+    },
+    {
+      "id": "hebbarskitchen",
+      "country": "in",
+      "name": "Hebbar's Kitchen",
+      "discover": {
+        "from": "https://hebbarskitchen.com/",
+        "match": "^https://hebbarskitchen\\.com/[a-z0-9-]+-recipe[a-z0-9-]*/$"
+      }
+    },
+    {
+      "id": "archanaskitchen",
+      "country": "in",
+      "name": "Archana's Kitchen",
+      "url": "https://www.archanaskitchen.com/recipe/butter-chicken-recipe-classic-indian-chicken-gravy"
+    }
+  ]
+}

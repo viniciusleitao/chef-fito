@@ -43,8 +43,36 @@ chefs-mode/
 ├── background.js       # Toolbar click / shortcut: injects the content script
 ├── contentScript.js    # Recipe extraction + overlay UI and styles
 ├── icons/              # Toolbar icons
+├── tests/              # Playwright tests, site list and saved pages
 └── tools/make_icons.py # Regenerates the icons (no dependencies)
 ```
+
+## Testing
+
+Tests use [Playwright](https://playwright.dev) with Chromium. The extension itself still has no build step.
+
+```bash
+npm install
+npx playwright install chromium   # first time only
+npm test                          # what CI runs on every pull request
+```
+
+`npm test` runs fully offline, so it only fails when Chef's Mode itself changes behaviour:
+
+- **`tests/overlay.spec.mjs`**: opening and closing (click, Esc, ×), ticking ingredients and steps, progress kept on reopen, text size remembered, focus kept in the overlay.
+- **`tests/extension.spec.mjs`**: the real extension loads in Chromium, the manifest points at real files, and permissions stay minimal.
+- **`tests/patterns.spec.mjs`**: small hand-written pages for each markup pattern (JSON-LD, microdata, heading heuristics in EN/PT/ES/FR/IT/DE/JA).
+- **`tests/sites.spec.mjs`**: saved, trimmed copies of real recipe pages from the sites in `tests/sites.json` (US, UK, FR, ES, IT, DE, BR, PT, MX, AU, JP, IN).
+
+### Real recipe sites
+
+`tests/sites.json` lists the sites. Saved copies live in `tests/fixtures/sites/<country>/<id>.html`, with the expected result next to them in `<id>.json`.
+
+- **Save pages**: `npm run capture` (or `npm run capture -- fr de`, `-- --force bbcgoodfood`), or run the **capture** workflow in GitHub Actions, which pushes the copies to a `capture/<n>` branch. Each copy has its scripts, styles and media removed.
+- **Review them**: the `.json` file is a draft made from what Chef's Mode showed. Check it against the real recipe, then set `"reviewed": true`. If Chef's Mode gets the page wrong, put the correct values in `expect` and describe the problem in `knownIssue`. The test is then expected to fail until the bug is fixed.
+- **Live check**: `npm run test:live` (or `SITES="it jp" npm run test:live`) visits the real sites. The **live sites** workflow runs it nightly and posts a table in the run summary. It never blocks a merge, because sites change and block bots. A red row means a site needs a look and a fresh copy.
+
+To require the tests before merging, turn on branch protection for `main` in GitHub (Settings → Branches) and make the **test** check required.
 
 ## Privacy
 
