@@ -3,7 +3,7 @@
   "country": "it",
   "url": "https://www.misya.info/ricetta/tiramisu.htm",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "Tiramisù",

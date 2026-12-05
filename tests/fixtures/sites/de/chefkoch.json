@@ -3,7 +3,7 @@
   "country": "de",
   "url": "https://www.chefkoch.de/rezepte/1269661232125965/Deftige-rote-Bohnensuppe.html",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "Deftige rote Bohnensuppe von akison",

@@ -3,7 +3,7 @@
   "country": "es",
   "url": "https://www.hogarmania.com/cocina/recetas/tortilla-de-patatas-al-horno.html",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "Tortilla de patatas al horno",
@@ -18,5 +18,6 @@
     "name": "Tortilla de patatas al horno",
     "ingredients": 4,
     "steps": 5
-  }
+  },
+  "review": "Serves 1 and the tips nested in the last step come from the page data; tips are rightly not shown as steps."
 }

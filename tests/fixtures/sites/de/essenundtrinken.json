@@ -3,7 +3,7 @@
   "country": "de",
   "url": "https://www.essen-und-trinken.de/rezepte/33783-rzpt-leckerer-apfelkuchen",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "Leckerer Apfelkuchen Rezept",

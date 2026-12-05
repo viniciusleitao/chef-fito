@@ -3,7 +3,7 @@
   "country": "us",
   "url": "https://www.allrecipes.com/recipe/23600/worlds-best-lasagna/",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "World’s Best Lasagna",

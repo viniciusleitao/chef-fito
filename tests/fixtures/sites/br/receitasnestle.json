@@ -3,7 +3,7 @@
   "country": "br",
   "url": "https://www.receitasnestle.com.br/receitas/brigadeiro",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "Receita de Brigadeiro Tradicional com Leite MOÇA",
@@ -18,5 +18,6 @@
     "name": null,
     "ingredients": 0,
     "steps": 0
-  }
+  },
+  "review": "No Schema.org data: found through the Ingredientes / Modo de preparo headings."
 }

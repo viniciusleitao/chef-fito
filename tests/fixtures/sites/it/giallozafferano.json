@@ -3,7 +3,7 @@
   "country": "it",
   "url": "https://ricette.giallozafferano.it/Lasagne-ricotta-e-spinaci.html",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "Lasagne ricotta e spinaci",
@@ -18,5 +18,6 @@
     "name": "Lasagne ricotta e spinaci",
     "ingredients": 13,
     "steps": 7
-  }
+  },
+  "review": "Step text keeps the site's photo numbers (\"... il burro 2 ,\"): they are in the page data."
 }

@@ -3,7 +3,7 @@
   "country": "uk",
   "url": "https://www.bbcgoodfood.com/recipes/pasta-purple-sprouting-broccoli-with-anchovies-garlic-preserved-lemon",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "Pasta & purple sprouting broccoli with anchovies, garlic & preserved lemon",

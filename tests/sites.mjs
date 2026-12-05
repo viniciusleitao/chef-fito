@@ -85,13 +85,31 @@ export async function openRecipePage(page, site) {
     await visit(page, site.discover.from);
     const re = new RegExp(site.discover.match);
     const links = await page.$$eval("a[href]", (as) => as.map((a) => a.href.split("#")[0].split("?")[0]));
-    const link = links.find((href) => re.test(href));
-    if (!link) throw new Error(`No link matching ${site.discover.match} on ${site.discover.from}. ${tried.join("; ")}`);
-    const res = await visit(page, link);
-    if (res && res.status() >= 400) throw new Error(`HTTP ${res.status()} for ${link}`);
-    return { url: page.url(), via: "discover" };
+    const candidates = [...new Set(links.filter((href) => re.test(href)))].slice(0, 6);
+    if (!candidates.length) {
+      const host = new URL(site.discover.from).hostname.replace(/^www\./, "");
+      const sample = [...new Set(links.filter((l) => l.includes(host)))].slice(0, 12);
+      throw new Error(`No link matching ${site.discover.match} on ${site.discover.from}. Links seen: ${sample.join(" ") || "none"}. ${tried.join("; ")}`);
+    }
+    // Listing and category pages can match too: keep the first real recipe.
+    for (const link of candidates) {
+      const res = await visit(page, link).catch(() => null);
+      if (res && res.status() < 400 && (await hasRecipeData(page))) return { url: page.url(), via: "discover" };
+      tried.push(`${link}: ${res ? (res.status() >= 400 ? `HTTP ${res.status()}` : "no recipe data") : "failed to load"}`);
+    }
+    throw new Error(`None of the matching links had recipe data. ${tried.join("; ")}`);
   }
   throw new Error(`Could not open the recipe page. ${tried.join("; ")}`);
+}
+
+// Schema.org Recipe in JSON-LD or microdata.
+export async function hasRecipeData(page) {
+  return page.evaluate(() => {
+    if (document.querySelector("[itemscope][itemtype*='schema.org/Recipe']")) return true;
+    return Array.from(document.querySelectorAll('script[type="application/ld+json"]')).some((s) =>
+      /"@type"\s*:\s*(\[[^\]]*)?"(https?:\/\/schema\.org\/)?Recipe"/.test(s.textContent || "")
+    );
+  });
 }
 
 export async function runChefsMode(page) {

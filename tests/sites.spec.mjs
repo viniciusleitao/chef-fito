@@ -33,6 +33,7 @@ for (const { country, id } of fixtures) {
   const data = JSON.parse(readFileSync(path.join(DIR, country, `${id}.json`), "utf8"));
   test(`${country} ${data.site} (${id})`, async ({ page }) => {
     test.fail(!!data.knownIssue, data.knownIssue || "");
+    if (data.review) test.info().annotations.push({ type: "review", description: data.review });
     if (!data.reviewed) test.info().annotations.push({ type: "unreviewed", description: "expectation not checked by hand yet" });
 
     const html = readFileSync(path.join(DIR, country, `${id}.html`), "utf8");

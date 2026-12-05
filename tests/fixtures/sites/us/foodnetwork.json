@@ -3,7 +3,7 @@
   "country": "us",
   "url": "https://www.foodnetwork.com/recipes/food-network-kitchen/classic-banana-bread-3361704",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "The Best Banana Bread",

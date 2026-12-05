@@ -3,7 +3,7 @@
   "country": "pt",
   "url": "https://www.pingodoce.pt/receitas/bacalhau-com-natas/",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "Bacalhau com natas",

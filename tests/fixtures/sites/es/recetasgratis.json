@@ -3,7 +3,7 @@
   "country": "es",
   "url": "https://recetas.elperiodico.com/receta-de-pollo-al-horno-con-limon-y-especias-59259.html",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "Receta de Pollo al horno con limón y especias",
@@ -18,5 +18,6 @@
     "name": "Receta de Pollo al horno con limón y especias",
     "ingredients": 9,
     "steps": 6
-  }
+  },
+  "review": "RecetasGratis now redirects to recetas.elperiodico.com."
 }

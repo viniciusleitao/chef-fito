@@ -3,7 +3,7 @@
   "country": "fr",
   "url": "https://www.750g.com/gateau-au-chocolat-r1398.htm",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "Gâteau au chocolat",

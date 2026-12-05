@@ -3,7 +3,7 @@
   "country": "fr",
   "url": "https://www.marmiton.org/recettes/recette_paleron-aux-carottes_31823.aspx",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "PALERON AUX CAROTTES : la meilleure recette",
