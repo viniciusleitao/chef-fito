@@ -3,7 +3,7 @@
   "country": "uk",
   "url": "https://www.bbc.co.uk/food/recipes/how_to_make_pancakes_02824",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "Easy pancakes",

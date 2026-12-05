@@ -89,7 +89,8 @@ export async function openRecipePage(page, site) {
     if (!candidates.length) {
       const host = new URL(site.discover.from).hostname.replace(/^www\./, "");
       const sample = [...new Set(links.filter((l) => l.includes(host)))].slice(0, 12);
-      throw new Error(`No link matching ${site.discover.match} on ${site.discover.from}. Links seen: ${sample.join(" ") || "none"}. ${tried.join("; ")}`);
+      const seen = sample.length ? sample.join(" ") : `none (page title: "${await page.title().catch(() => "")}", ${links.length} links in all)`;
+      throw new Error(`No link matching ${site.discover.match} on ${site.discover.from}. Links seen: ${seen}. ${tried.join("; ")}`);
     }
     // Listing and category pages can match too: keep the first real recipe.
     for (const link of candidates) {

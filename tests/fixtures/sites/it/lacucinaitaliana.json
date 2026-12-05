@@ -3,7 +3,7 @@
   "country": "it",
   "url": "https://www.lacucinaitaliana.it/ricetta/tomino-peperoncino-scarola-riccia/",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "Tomino al peperoncino e scarola riccia",

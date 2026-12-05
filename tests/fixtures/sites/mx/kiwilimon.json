@@ -3,7 +3,7 @@
   "country": "mx",
   "url": "https://www.kiwilimon.com/receta/ponche-de-huevo",
   "capturedAt": "2026-12-05",
-  "reviewed": false,
+  "reviewed": true,
   "knownIssue": null,
   "expect": {
     "title": "ponche de huevo",
@@ -18,5 +18,6 @@
     "name": "ponche de huevo",
     "ingredients": 10,
     "steps": 5
-  }
+  },
+  "review": "The lowercase title comes from the page data."
 }

@@ -191,7 +191,7 @@
       "name": "EAT SMARTER",
       "discover": {
         "from": "https://eatsmarter.de/rezepte",
-        "match": "^https://eatsmarter\\.de/rezepte/[a-z0-9-]+$"
+        "match": "^https://eatsmarter\\.de/rezepte/[a-z0-9]+-[a-z0-9-]+$"
       }
     },
     {
@@ -236,8 +236,8 @@
       "country": "pt",
       "name": "Teleculinária",
       "discover": {
-        "from": "https://www.teleculinaria.pt/",
-        "match": "^https://www\\.teleculinaria\\.pt/receitas/.+"
+        "from": "https://teleculinaria.pt/todas-as-receitas/",
+        "match": "^https://(www\\.)?teleculinaria\\.pt/receitas/[^/]+/[^/]+/?$"
       }
     },
     {
