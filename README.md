@@ -48,7 +48,7 @@ chefs-mode/
 
 ## Privacy
 
-All processing happens in the tab. The extension does not send recipe data or any other information to external servers, and it loads no remote fonts or scripts.
+All processing happens in the tab. The extension does not send recipe data or any other information to external servers, and it loads no remote fonts or scripts (the Inter typeface ships with the extension).
 
 Permissions: `activeTab` + `scripting` let it run only on the tab you click it on (no access to your other browsing), and `storage` remembers your text size.
 

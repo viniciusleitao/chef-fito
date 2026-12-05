@@ -771,8 +771,32 @@
     else open();
   }
 
+  // Inter ships with the extension (fonts/). It is registered on the page's
+  // font set (fonts declared inside a shadow root are ignored) under its own
+  // family name, and loaded from bytes so page CSP rules can't block it.
+  const FONT_FAMILY = "Chefs Mode Inter";
+  const FONT_FILES = [
+    ["400", "fonts/inter-latin-400-normal.woff2"],
+    ["500", "fonts/inter-latin-500-normal.woff2"]
+  ];
+
+  function loadFonts() {
+    if (window.__chefsModeFontsLoaded || !document.fonts) return;
+    window.__chefsModeFontsLoaded = true;
+    FONT_FILES.forEach(async ([weight, path]) => {
+      try {
+        const res = await fetch(chrome.runtime.getURL(path));
+        const face = new FontFace(FONT_FAMILY, await res.arrayBuffer(), { weight, style: "normal" });
+        document.fonts.add(await face.load());
+      } catch {
+        // Falls back to the system sans-serif.
+      }
+    });
+  }
+
   function open() {
     if (state.active) return;
+    loadFonts();
 
     // Re-use the extraction when reopening on the same page. Ticked items
     // survive a hand-over only if the recipe still has the same shape.
@@ -1211,7 +1235,7 @@
       --cm-faint: rgba(194, 58, 28, 0.22);
       --cm-tint: rgba(194, 58, 28, 0.06);
       --cm-accent: #c23a1c;
-      --cm-font: "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --cm-font: "Chefs Mode Inter", "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
