@@ -1,0 +1,18 @@
+{
+  "site": "Panelinha",
+  "country": "br",
+  "url": "https://panelinha.com.br/receita/panqueca-de-carne-com-molho-branco",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": "Chef's Mode found no usable recipe when this page was saved",
+  "expect": {
+    "title": "Panqueca de carne com molho branco",
+    "minIngredients": 2,
+    "minSteps": 1
+  },
+  "schema": {
+    "name": "Panqueca de carne com molho branco",
+    "ingredients": 23,
+    "steps": 0
+  }
+}

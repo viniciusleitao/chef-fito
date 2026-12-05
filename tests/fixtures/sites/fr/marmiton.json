@@ -1,0 +1,22 @@
+{
+  "site": "Marmiton",
+  "country": "fr",
+  "url": "https://www.marmiton.org/recettes/recette_paleron-aux-carottes_31823.aspx",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "PALERON AUX CAROTTES : la meilleure recette",
+    "ingredients": 12,
+    "steps": 5,
+    "firstIngredient": "1 kg de paleron",
+    "lastStep": "Vous accompagnerez ce plat au choix : pâtes, pommes de terre à la vapeur ou frites, boulgour, polenta.",
+    "hasImage": true,
+    "servings": "6 personnes"
+  },
+  "schema": {
+    "name": "PALERON AUX CAROTTES : la meilleure recette",
+    "ingredients": 12,
+    "steps": 5
+  }
+}

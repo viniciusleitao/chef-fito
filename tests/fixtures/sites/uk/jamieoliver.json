@@ -1,0 +1,22 @@
+{
+  "site": "Jamie Oliver",
+  "country": "uk",
+  "url": "https://www.jamieoliver.com/recipes/fruit/banana-bread/",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Banana bread",
+    "ingredients": 8,
+    "steps": 10,
+    "firstIngredient": "125g unsalted butter, plus extra for greasing (at room temperature)",
+    "lastStep": "Transfer to a nice plate, cut into slices, then serve. It’s delicious spread with butter, honey, your favourite jam or even chocolate spread. Have fun!",
+    "hasImage": true,
+    "servings": "12"
+  },
+  "schema": {
+    "name": "Banana bread",
+    "ingredients": 8,
+    "steps": 10
+  }
+}

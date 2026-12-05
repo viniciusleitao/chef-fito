@@ -1,0 +1,22 @@
+{
+  "site": "Directo al Paladar",
+  "country": "es",
+  "url": "https://www.directoalpaladar.com/recetas-de-legumbres-y-verduras/como-hacer-lentejas-guisadas-receta",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Cómo hacer lentejas guisadas: la receta clásica de un plato para repetir todas las semanas",
+    "ingredients": 12,
+    "steps": 3,
+    "firstIngredient": "250g Lentejas",
+    "lastStep": "Calentamos un chorro de aceite en una sartén, añadimos el pimentón y retiramos inmediatamente del fuego para evitar que se queme. Incorporamos a la cacerola con las lentejas, removemos y **cocemos cinco minutos más**. Servimos bien calientes.",
+    "hasImage": true,
+    "servings": "4"
+  },
+  "schema": {
+    "name": "Cómo hacer lentejas guisadas: la receta clásica de un plato para repetir todas las semanas",
+    "ingredients": 12,
+    "steps": 3
+  }
+}

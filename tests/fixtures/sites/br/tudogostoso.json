@@ -1,0 +1,22 @@
+{
+  "site": "TudoGostoso",
+  "country": "br",
+  "url": "https://www.tudogostoso.com.br/receita/23-bolo-de-cenoura.html",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Bolo de cenoura",
+    "ingredients": 10,
+    "steps": 7,
+    "firstIngredient": "1/2 xícara (chá) de óleo",
+    "lastStep": "Leve a mistura ao fogo e continue misturando até obter uma consistência cremosa, depois despeje a calda por cima do bolo.",
+    "hasImage": true,
+    "servings": "8 porções"
+  },
+  "schema": {
+    "name": "Bolo de cenoura",
+    "ingredients": 10,
+    "steps": 7
+  }
+}

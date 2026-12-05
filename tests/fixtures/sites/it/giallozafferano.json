@@ -1,0 +1,25 @@
+{
+  "site": "GialloZafferano",
+  "country": "it",
+  "url": "https://ricette.giallozafferano.it/Lasagne-ricotta-e-spinaci.html",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Lasagne ricotta e spinaci",
+    "ingredients": 12,
+    "steps": 7,
+    "firstIngredient": "Lasagne all'uovo (20 sfoglie) 440 g",
+    "lastStep": "Cuocete in forno statico preriscaldato a 200° per circa 30 minuti 19 . Quando sarà bella dorata in superficie, sfornate e lasciate riposare per qualche minuto 20 . Le vostre lasagne ricotta e spinaci sono pronte per essere servite 21 !",
+    "hasImage": true,
+    "servings": "6"
+  },
+  "schema": {
+    "name": "Lasagne ricotta e spinaci",
+    "ingredients": 13,
+    "steps": 7
+  },
+  "notes": [
+    "Page's Recipe data lists 13 ingredients; Chef's Mode shows 12."
+  ]
+}

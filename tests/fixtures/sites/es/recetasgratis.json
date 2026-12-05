@@ -1,0 +1,22 @@
+{
+  "site": "RecetasGratis",
+  "country": "es",
+  "url": "https://recetas.elperiodico.com/receta-de-pollo-al-horno-con-limon-y-especias-59259.html",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Receta de Pollo al horno con limón y especias",
+    "ingredients": 9,
+    "steps": 6,
+    "firstIngredient": "2 trozos de Cuartos traseros de pollo",
+    "lastStep": "Sirve el pollo al horno con limón y especias y disfruta de esta delicia acompañando con un poco de puré de patatas o un salteado de verduras. ¡Buen provecho!",
+    "hasImage": true,
+    "servings": "2"
+  },
+  "schema": {
+    "name": "Receta de Pollo al horno con limón y especias",
+    "ingredients": 9,
+    "steps": 6
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "site": "750g",
+  "country": "fr",
+  "url": "https://www.750g.com/gateau-au-chocolat-r1398.htm",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Gâteau au chocolat",
+    "ingredients": 5,
+    "steps": 3,
+    "firstIngredient": "3 oeufs",
+    "lastStep": "Cuire à 180°C Th.6 de 20 à 30 minutes selon votre four. Attention, le couteau ne doit pas ressortir sec.",
+    "hasImage": true,
+    "servings": "4 personnes"
+  },
+  "schema": {
+    "name": "Gâteau au chocolat",
+    "ingredients": 5,
+    "steps": 3
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "site": "DELISH KITCHEN",
+  "country": "jp",
+  "url": "https://delishkitchen.tv/recipes/199057563545764991",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "ポークカレーの絶品レシピ｜豚こまで作る定番料理",
+    "ingredients": 11,
+    "steps": 4,
+    "firstIngredient": "ごはん お茶碗2杯(300g)",
+    "lastStep": "火を止めて☆を加え、カレールウが溶けるまで混ぜる。再び弱火で熱し、とろみがつくまで混ぜながら5分程煮る。",
+    "hasImage": true,
+    "servings": "2人分"
+  },
+  "schema": {
+    "name": "ポークカレーの絶品レシピ｜豚こまで作る定番料理",
+    "ingredients": 11,
+    "steps": 4
+  }
+}

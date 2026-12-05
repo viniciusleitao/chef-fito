@@ -1,0 +1,25 @@
+{
+  "site": "Archana's Kitchen",
+  "country": "in",
+  "url": "https://www.archanaskitchen.com/recipe/butter-chicken-recipe-classic-indian-chicken-gravy",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Butter Chicken Recipe - The Classic Indian Chicken Gravy",
+    "ingredients": 15,
+    "steps": 7,
+    "firstIngredient": "300 grams Boneless chicken cut into pieces",
+    "lastStep": "Serve Butter Chicken Masala Recipe with Butter Naan and Smoked Dal Makhani Dhaba Style Recipe and Pickled onionsand Boondi Raita Recipe Spiced With Black Salt for a delicious punjabi style dinner.",
+    "hasImage": true,
+    "servings": "4"
+  },
+  "schema": {
+    "name": "Butter Chicken Recipe - The Classic Indian Chicken Gravy",
+    "ingredients": 19,
+    "steps": 7
+  },
+  "notes": [
+    "Page's Recipe data lists 19 ingredients; Chef's Mode shows 15."
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "site": "Receitas Nestlé",
+  "country": "br",
+  "url": "https://www.receitasnestle.com.br/receitas/brigadeiro",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Receita de Brigadeiro Tradicional com Leite MOÇA",
+    "ingredients": 4,
+    "steps": 4,
+    "firstIngredient": "1 Leite MOÇA® (lata ou caixinha) 395 g",
+    "lastStep": "Com as mãos untadas, enrole em bolinhas e passe-as no granulado. Sirva em forminhas de papel.",
+    "hasImage": true,
+    "servings": "30"
+  },
+  "schema": {
+    "name": null,
+    "ingredients": 0,
+    "steps": 0
+  }
+}

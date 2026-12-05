@@ -1,0 +1,22 @@
+{
+  "site": "Essen & Trinken",
+  "country": "de",
+  "url": "https://www.essen-und-trinken.de/rezepte/33783-rzpt-leckerer-apfelkuchen",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Leckerer Apfelkuchen Rezept",
+    "ingredients": 9,
+    "steps": 7,
+    "firstIngredient": "125 g Butter",
+    "lastStep": "Kuchen in dem vorgeheizten Backofen geben (Rost auf zweiter Schiene von unten, so dass der Kuchen etwa in der Mitte des Backofens liegt) 40 - 50 Minten backen. Danach auf dem Rost mindestens 15 Minuten auskühlen lassen. Bei Bedarf mit Puderzucker bestreuen. Fertig! Lecker!",
+    "hasImage": true,
+    "servings": "12"
+  },
+  "schema": {
+    "name": "Leckerer Apfelkuchen Rezept",
+    "ingredients": 9,
+    "steps": 7
+  }
+}

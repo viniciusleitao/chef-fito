@@ -1,0 +1,22 @@
+{
+  "site": "Hebbar's Kitchen",
+  "country": "in",
+  "url": "https://hebbarskitchen.com/mango-shrikhand-recipe-amrakhand-recipe/",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Mango Shrikhand Recipe | Amrakhand Dessert",
+    "ingredients": 8,
+    "steps": 8,
+    "firstIngredient": "2 cups curd / yogurt (thick and fresh)",
+    "lastStep": "finally, mango shrikhand / amrakhand is ready. store in refrigerator or serve immediately.",
+    "hasImage": true,
+    "servings": "4 Servings"
+  },
+  "schema": {
+    "name": "Mango Shrikhand Recipe | Amrakhand Dessert",
+    "ingredients": 8,
+    "steps": 8
+  }
+}

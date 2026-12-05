@@ -1,0 +1,25 @@
+{
+  "site": "Journal des Femmes Cuisine",
+  "country": "fr",
+  "url": "https://cuisine.journaldesfemmes.fr/recette/305309-buche-de-noel",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Bûche de Noël : la meilleure recette",
+    "ingredients": 9,
+    "steps": 6,
+    "firstIngredient": "100 g sucre",
+    "lastStep": "Recouvrir de crème au chocolat et imiter l’écorce à l’aide d’une fourchette tirée délicatement sur la longueur. Décorer à votre guise puis réservez au frais.",
+    "hasImage": true,
+    "servings": "8 personnes"
+  },
+  "schema": {
+    "name": "Bûche de Noël : la meilleure recette",
+    "ingredients": 10,
+    "steps": 6
+  },
+  "notes": [
+    "Page's Recipe data lists 10 ingredients; Chef's Mode shows 9."
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "site": "Hogarmania",
+  "country": "es",
+  "url": "https://www.hogarmania.com/cocina/recetas/tortilla-de-patatas-al-horno.html",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Tortilla de patatas al horno",
+    "ingredients": 4,
+    "steps": 5,
+    "firstIngredient": "650 gramos de patatas",
+    "lastStep": "Retira del horno y deja reposar 5 minutos para que se asiente. Desmolda con cuidado y corta en porciones. Puedes servirla caliente, templada o fría.",
+    "hasImage": true,
+    "servings": "1"
+  },
+  "schema": {
+    "name": "Tortilla de patatas al horno",
+    "ingredients": 4,
+    "steps": 10
+  },
+  "notes": [
+    "Page's Recipe data has 10 steps; Chef's Mode shows 5."
+  ]
+}

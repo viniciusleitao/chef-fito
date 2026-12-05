@@ -1,0 +1,22 @@
+{
+  "site": "Allrecipes",
+  "country": "us",
+  "url": "https://www.allrecipes.com/recipe/23600/worlds-best-lasagna/",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "World’s Best Lasagna",
+    "ingredients": 20,
+    "steps": 10,
+    "firstIngredient": "1 pound sweet Italian sausage",
+    "lastStep": "Let the lasagna rest at room temperature for about 15 minutes before cutting; this helps it set and firm up.",
+    "hasImage": true,
+    "servings": "12"
+  },
+  "schema": {
+    "name": "World’s Best Lasagna",
+    "ingredients": 20,
+    "steps": 10
+  }
+}

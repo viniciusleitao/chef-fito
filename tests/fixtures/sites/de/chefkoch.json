@@ -1,0 +1,22 @@
+{
+  "site": "Chefkoch",
+  "country": "de",
+  "url": "https://www.chefkoch.de/rezepte/1269661232125965/Deftige-rote-Bohnensuppe.html",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Deftige rote Bohnensuppe von akison",
+    "ingredients": 7,
+    "steps": 3,
+    "firstIngredient": "2 Zwiebel(n)",
+    "lastStep": "Schmeckt, wie jeder Eintopf, am besten aufgewärmt.",
+    "hasImage": true,
+    "servings": "4 Portionen"
+  },
+  "schema": {
+    "name": "Deftige rote Bohnensuppe von akison",
+    "ingredients": 7,
+    "steps": 3
+  }
+}

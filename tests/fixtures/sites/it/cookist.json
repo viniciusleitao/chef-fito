@@ -1,0 +1,22 @@
+{
+  "site": "Cookist",
+  "country": "it",
+  "url": "https://www.cookist.it/ricetta-tiramisu/",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "Tiramisù",
+    "ingredients": 6,
+    "steps": 11,
+    "firstIngredient": "Savoiardi, 350 gr",
+    "lastStep": "Il tiramisù è pronto per essere gustato (11).",
+    "hasImage": true,
+    "servings": "8 persone"
+  },
+  "schema": {
+    "name": "Tiramisù",
+    "ingredients": 6,
+    "steps": 11
+  }
+}

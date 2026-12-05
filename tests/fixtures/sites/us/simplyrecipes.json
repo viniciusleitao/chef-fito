@@ -1,0 +1,22 @@
+{
+  "site": "Simply Recipes",
+  "country": "us",
+  "url": "https://www.simplyrecipes.com/sticky-toffee-blondies-recipe-12247000",
+  "capturedAt": "2026-12-05",
+  "reviewed": false,
+  "knownIssue": null,
+  "expect": {
+    "title": "The British-Inspired Dessert I’ll Be Bringing to Every Holiday Party",
+    "ingredients": 14,
+    "steps": 6,
+    "firstIngredient": "Nonstick cooking spray",
+    "lastStep": "Once the bars are cool, lift them out of the pan using the parchment paper. Drizzle with toffee sauce and sprinkle with flaky salt, if using. Slice and serve. Store the sliced bars in an airtight container for up to 3 days.",
+    "hasImage": true,
+    "servings": "1 (8x8) pan"
+  },
+  "schema": {
+    "name": "The British-Inspired Dessert I’ll Be Bringing to Every Holiday Party",
+    "ingredients": 14,
+    "steps": 6
+  }
+}
