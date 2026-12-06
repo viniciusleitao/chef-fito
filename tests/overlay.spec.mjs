@@ -42,7 +42,7 @@ test("opens with the recipe and closes on a second click", async ({ page }) => {
   const overlay = await readOverlay(page);
   expect(overlay).toMatchObject({
     title: "Fluffy Pancakes",
-    source: "from recipes.example",
+    source: "a recipe from recipes.example",
     meta: { Serves: "4 servings", Prep: "10 min", Cook: "20 min", Total: "30 min" },
     ingredients: ["200g flour", "2 eggs", "300ml milk", "1 tbsp sugar"],
     hasImage: true,
