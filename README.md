@@ -43,7 +43,7 @@ chefs-mode/
 ├── background.js       # Toolbar click / shortcut: injects the content script
 ├── contentScript.js    # Recipe extraction + overlay UI and styles
 ├── icons/              # Toolbar icons
-├── tests/              # Playwright tests and the list of recipe URLs
+├── tests/              # Playwright tests, recipe URLs and saved copies
 └── tools/make_icons.py # Regenerates the icons (no dependencies)
 ```
 
@@ -54,18 +54,20 @@ Tests use [Playwright](https://playwright.dev) with Chromium. The extension itse
 ```bash
 npm install
 npx playwright install chromium   # first time only
-npm test                          # everything (needs internet)
-npm run test:offline              # only the tests that need no internet
+npm test                          # what CI runs: opens the recipe pages live (needs internet)
+npm run test:offline              # same checks, using the saved copies in tests/pages
+npm run save-pages                # save copies of pages that have none (needs internet)
 ```
 
 GitHub runs `npm test` on every push and pull request. To block merging when it fails, turn on branch protection for `main` (Settings → Branches) and make the **test** check required.
 
-- **`tests/recipe-urls.txt`**: the recipe pages Chef's Mode must handle, one URL per line, grouped by country (US, UK, FR, ES, IT, DE, BR, PT, MX, AU, JP, IN). Each page is opened live and must give a title, at least two ingredients and at least one step. To test another site, add its URL.
+- **`tests/recipe-urls.txt`**: the recipe pages Chef's Mode must handle, one URL per line, grouped by country (US, UK, FR, ES, IT, DE, BR, PT, MX, AU, JP, IN). Each page must give a title, at least two ingredients and at least one step.
+- **`tests/pages/`**: a saved copy of each of those pages (scripts, styles and media removed), so the same check runs offline. Copies don't update themselves: `npm run save-pages -- --all` saves every page again, `npm run save-pages -- marmiton` only the URLs containing "marmiton".
 - **`tests/overlay.spec.mjs`**: opening and closing (click, Esc, ×), ticking ingredients and steps, progress kept on reopen, text size remembered, focus kept in the overlay.
 - **`tests/extension.spec.mjs`**: the real extension loads in Chromium, the manifest points at real files, and permissions stay minimal.
 - **`tests/patterns.spec.mjs`**: small hand-written pages for each kind of recipe markup (JSON-LD, microdata, headings in EN/PT/ES/FR/IT/DE/JA).
 
-Real sites change: if a URL starts failing because the page is gone or the site blocks automated visits, replace it.
+To test another site, add its URL to `tests/recipe-urls.txt` and run `npm run save-pages`. Real sites change: if a URL starts failing because the page is gone or the site blocks automated visits, replace it.
 
 ## Privacy
 

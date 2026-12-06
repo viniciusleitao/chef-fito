@@ -3,8 +3,9 @@
   "private": true,
   "description": "Tests for the Chef's Mode Chrome extension. The extension itself has no build step.",
   "scripts": {
-    "test": "playwright test",
-    "test:offline": "playwright test --project=offline"
+    "test": "playwright test --project=offline --project=recipe-urls",
+    "test:offline": "playwright test --project=offline --project=saved-pages",
+    "save-pages": "node tests/save-pages.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"

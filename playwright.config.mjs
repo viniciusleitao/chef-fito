@@ -1,4 +1,7 @@
 import { defineConfig } from "@playwright/test";
+import { BROWSER_UA } from "./tests/helpers.mjs";
+
+const recipePages = /recipe-urls\.spec/;
 
 export default defineConfig({
   testDir: "tests",
@@ -8,19 +11,11 @@ export default defineConfig({
   use: { browserName: "chromium", viewport: { width: 1280, height: 900 }, trace: "off" },
   projects: [
     // Small hand-written pages: no network needed.
-    { name: "offline", testIgnore: /recipe-urls\.spec/ },
-    // The real recipe pages in tests/recipe-urls.txt. Sites are sometimes
-    // slow, so each page gets a longer timeout and one retry.
-    {
-      name: "recipe-urls",
-      testMatch: /recipe-urls\.spec/,
-      timeout: 90_000,
-      retries: 1,
-      use: {
-        bypassCSP: true,
-        userAgent:
-          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
-      }
-    }
+    { name: "offline", testIgnore: recipePages },
+    // The pages in tests/recipe-urls.txt, live. Sites are sometimes slow,
+    // so each page gets a longer timeout and one retry.
+    { name: "recipe-urls", testMatch: recipePages, timeout: 90_000, retries: 1, use: { bypassCSP: true, userAgent: BROWSER_UA } },
+    // The same pages from the saved copies in tests/pages, offline.
+    { name: "saved-pages", testMatch: recipePages }
   ]
 });
