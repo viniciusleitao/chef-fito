@@ -87,12 +87,32 @@
     return Array.from(new Set(list));
   }
 
+  // Recipes often need the same ingredient twice ("100 g sugar" for the
+  // sponge and again for the icing), so repeats are kept. The one exception
+  // is a list that is entirely printed twice, which some sites do.
+  function undoubledList(list) {
+    const half = list.length / 2;
+    if (Number.isInteger(half) && half > 0 && list.slice(0, half).every((v, i) => v === list[half + i])) {
+      return list.slice(0, half);
+    }
+    return list;
+  }
+
   /* ------------------------------------------------------------------ */
   /* Extraction: Schema.org JSON-LD                                      */
   /* ------------------------------------------------------------------ */
 
-  // Section headings, most specific first (EN / PT / ES).
-  const INGREDIENT_TERMS = ["ingredients", "ingredientes", "ingredient", "ingrediente"];
+  // Section headings, most specific first (EN / PT / ES / FR / IT / DE / JA).
+  const INGREDIENT_TERMS = [
+    "ingredients",
+    "ingredientes",
+    "ingrédients",
+    "ingredienti",
+    "zutaten",
+    "材料",
+    "ingredient",
+    "ingrediente"
+  ];
   const STEP_TERMS = [
     "modo de preparo",
     "modo de preparação",
@@ -109,7 +129,17 @@
     "procedimiento",
     "procedure",
     "pasos",
-    "steps"
+    "steps",
+    // FR / IT / DE / JA. "Procedimento" comes before "preparazione" because
+    // Italian pages often label the prep time "Preparazione".
+    "préparation",
+    "étapes",
+    "procedimento",
+    "preparazione",
+    "zubereitung",
+    "anleitung",
+    "作り方",
+    "手順"
   ];
 
   function extractRecipe() {
@@ -156,7 +186,7 @@
       const node = findRecipeNode(json);
       if (!node) continue;
 
-      const ingredients = uniq(
+      const ingredients = undoubledList(
         []
           .concat(node.recipeIngredient || node.ingredients || [])
           .map((i) => cleanText(typeof i === "string" ? i : i && (i.text || i.name)))
@@ -210,13 +240,20 @@
       const types = [].concat(item["@type"] || []);
       const isSection =
         types.includes("HowToSection") ||
-        (Array.isArray(item.itemListElement) && typeof item.text !== "string");
+        (!types.includes("HowToStep") && Array.isArray(item.itemListElement) && typeof item.text !== "string");
 
       if (isSection) {
         flush();
         current.name = cleanText(item.name) || null;
         walk(item.itemListElement);
         flush();
+        return;
+      }
+
+      // A HowToStep may hold its text in nested HowToDirection items
+      // (tips alongside them are not steps).
+      if (typeof item.text !== "string" && item.itemListElement) {
+        walk([].concat(item.itemListElement).filter((x) => ![].concat(x?.["@type"] || []).includes("HowToTip")));
         return;
       }
 
@@ -467,7 +504,7 @@
   function extractIngredientsFallback() {
     let items;
 
-    // Heading-based heuristic (EN / PT / ES)
+    // Heading-based heuristic
     const heading = findHeadingLike(INGREDIENT_TERMS);
     if (heading) {
       items = collectListAfterHeading(heading, { prefer: "ul", minLength: 2 });
@@ -506,7 +543,7 @@
 
     let steps;
 
-    // Heading-based heuristic (EN / PT / ES)
+    // Heading-based heuristic
     const heading = findHeadingLike(STEP_TERMS);
     if (heading) {
       steps = collectListAfterHeading(heading, { prefer: "ol", minLength: 16, includeParagraphs: true });
