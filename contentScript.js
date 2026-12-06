@@ -1006,7 +1006,7 @@
           h(
             "span",
             { class: "cf-source" },
-            h("span", { class: "cf-source-verb", text: "cooking from " }),
+            h("span", { class: "cf-source-verb", text: "from " }),
             h("span", { class: "cf-source-site", text: location.hostname.replace(/^www\./, "") })
           )
         )
@@ -1421,13 +1421,11 @@
     .cf-app-name {
       font-size: 15px;
       font-weight: 500;
-      text-transform: lowercase;
       white-space: nowrap;
     }
 
     .cf-source {
       font-size: 13px;
-      text-transform: lowercase;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
