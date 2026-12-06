@@ -29,8 +29,6 @@
     checkedIngredients: new Set(carried?.checkedIngredients || []),
     doneSteps: new Set(carried?.doneSteps || []),
     scale: carried?.scale ?? 1,
-    keepAwake: carried?.keepAwake ?? true,
-    wakeLock: null,
     previousFocus: null,
     previousHtmlOverflow: "",
     previousBodyOverflow: "",
@@ -724,10 +722,9 @@
   // preferences are a convenience, so failures are ignored.
   function loadPrefs() {
     try {
-      chrome.storage.local.get(["scale", "keepAwake"], (data) => {
+      chrome.storage.local.get(["scale"], (data) => {
         if (chrome.runtime.lastError || !state.active) return;
         if (typeof data?.scale === "number") applyScale(data.scale, false);
-        if (typeof data?.keepAwake === "boolean") setKeepAwake(data.keepAwake, false);
       });
     } catch {}
   }
@@ -749,73 +746,6 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Screen wake lock: keep the screen on while cooking                  */
-  /* ------------------------------------------------------------------ */
-
-  const WAKE_LOCK_SUPPORTED = "wakeLock" in navigator;
-
-  async function acquireWakeLock() {
-    if (!WAKE_LOCK_SUPPORTED || state.wakeLock || document.visibilityState !== "visible") return;
-    let lock;
-    try {
-      lock = await navigator.wakeLock.request("screen");
-    } catch {
-      // Refused, e.g. battery saver or a page without HTTPS.
-      updateWakeButton();
-      return;
-    }
-    // The toggle may have been switched off (or the overlay closed) while
-    // the request was pending.
-    if (!state.active || !state.keepAwake || state.wakeLock) {
-      lock.release().catch(() => {});
-      return;
-    }
-    state.wakeLock = lock;
-    lock.addEventListener("release", () => {
-      if (state.wakeLock === lock) state.wakeLock = null;
-      updateWakeButton();
-    });
-    updateWakeButton();
-  }
-
-  function releaseWakeLock() {
-    const lock = state.wakeLock;
-    state.wakeLock = null;
-    if (lock) lock.release().catch(() => {});
-    updateWakeButton();
-  }
-
-  function setKeepAwake(on, persist = true) {
-    state.keepAwake = on;
-    if (on) acquireWakeLock();
-    else releaseWakeLock();
-    updateWakeButton();
-    if (persist) savePref("keepAwake", on);
-  }
-
-  // The switch shows your choice; the dot lights up only while Chrome is
-  // actually keeping the screen on.
-  function updateWakeButton() {
-    const button = state.shadow?.querySelector(".cm-wake");
-    if (!button) return;
-    const held = !!state.wakeLock;
-    button.setAttribute("aria-pressed", String(state.keepAwake));
-    button.classList.toggle("is-held", held);
-    button.title = !state.keepAwake
-      ? "Screen follows your normal sleep settings. Click to keep it on."
-      : held
-        ? "Your screen will stay on while Chef's Mode is open. Click to turn off."
-        : "Chrome isn't keeping the screen on right now (e.g. battery saver). Click to turn off.";
-  }
-
-  function onVisibilityChange() {
-    // The browser drops the lock when the tab is hidden; take it back.
-    if (state.active && state.keepAwake && document.visibilityState === "visible") {
-      acquireWakeLock();
-    }
-  }
-
-  /* ------------------------------------------------------------------ */
   /* Overlay                                                             */
   /* ------------------------------------------------------------------ */
 
@@ -833,6 +763,95 @@
       el.append(child instanceof Node ? child : String(child));
     }
     return el;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Pixel art                                                           */
+  /* ------------------------------------------------------------------ */
+
+  // Small pixel drawings are inline SVG rendered with crisp edges, so each
+  // pixel stays a hard square at any whole-number scale. They're built as
+  // DOM nodes (not data: URLs) so a page's CSP can't block them.
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  function pixelArt(width, height, layers, className) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("shape-rendering", "crispEdges");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    if (className) svg.setAttribute("class", className);
+    for (const [fill, d] of layers) {
+      const path = document.createElementNS(SVG_NS, "path");
+      path.setAttribute("fill", fill);
+      path.setAttribute("d", d);
+      svg.append(path);
+    }
+    return svg;
+  }
+
+  // One-colour glyph from rows of "X" (filled) and "." (empty), drawn in
+  // currentColor.
+  function pixelGlyph(rows, className) {
+    let d = "";
+    rows.forEach((row, y) => {
+      for (const m of row.matchAll(/X+/g)) d += `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`;
+    });
+    return pixelArt(rows[0].length, rows.length, [["currentColor", d]], className);
+  }
+
+  const PIXEL_CHECK = [
+    "......X",
+    ".....X.",
+    "X...X..",
+    ".X.X...",
+    "..X...."
+  ];
+
+  // Text size: a pixel "A" with a minus or a plus.
+  const PIXEL_SMALLER = [
+    ".XXX.....",
+    "X...X....",
+    "X...X....",
+    "XXXXX.XXX",
+    "X...X....",
+    "X...X....",
+    "X...X...."
+  ];
+
+  const PIXEL_LARGER = [
+    ".XXX.....",
+    "X...X....",
+    "X...X..X.",
+    "XXXXX.XXX",
+    "X...X..X.",
+    "X...X....",
+    "X...X...."
+  ];
+
+  const PIXEL_CLOSE = [
+    "X.....X",
+    ".X...X.",
+    "..X.X..",
+    "...X...",
+    "..X.X..",
+    ".X...X.",
+    "X.....X"
+  ];
+
+  // The 16x16 chef from icons/icon.svg (keep the two in step; the toolbar
+  // PNGs are rendered from that file by tools/make_icons.py).
+  const CHEF_SPRITE = [
+    ["#3d1209", "M4 0h8v1h-8zM2 1h2v1h-2zM12 1h2v1h-2zM1 2h1v1h-1zM14 2h1v1h-1zM1 3h1v1h-1zM14 3h1v1h-1zM1 4h1v1h-1zM14 4h1v1h-1zM2 5h1v1h-1zM13 5h1v1h-1zM3 6h1v1h-1zM12 6h1v1h-1zM3 7h1v1h-1zM12 7h1v1h-1zM2 8h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM13 8h1v1h-1zM2 9h1v1h-1zM6 9h1v1h-1zM9 9h1v1h-1zM13 9h1v1h-1zM3 10h1v1h-1zM12 10h1v1h-1zM4 11h1v1h-1zM11 11h1v1h-1zM3 12h2v1h-2zM11 12h2v1h-2zM2 13h1v1h-1zM4 13h1v1h-1zM11 13h1v1h-1zM13 13h1v1h-1zM3 14h2v1h-2zM11 14h2v1h-2zM4 15h1v1h-1zM7 15h2v1h-2zM11 15h1v1h-1z"],
+    ["#fbf1ea", "M4 1h8v1h-8zM2 2h11v1h-11zM2 3h11v1h-11zM3 4h9v1h-9zM5 5h6v1h-6zM5 12h6v1h-6zM5 13h6v1h-6zM5 14h5v1h-5z"],
+    ["#eec9bd", "M13 2h1v1h-1zM13 3h1v1h-1zM2 4h1v1h-1zM12 4h2v1h-2zM3 5h2v1h-2zM11 5h2v1h-2zM5 7h6v1h-6zM3 8h3v1h-3zM7 8h2v1h-2zM10 8h3v1h-3zM3 9h3v1h-3zM7 9h2v1h-2zM10 9h3v1h-3zM5 10h6v1h-6zM6 11h1v1h-1zM9 11h1v1h-1zM3 13h1v1h-1zM12 13h1v1h-1zM10 14h1v1h-1z"],
+    ["#c23a1c", "M4 6h8v1h-8zM5 15h2v1h-2zM9 15h2v1h-2z"],
+    ["#d3715a", "M7 11h2v1h-2z"],
+    ["#e09f8b", "M4 7h1v1h-1zM11 7h1v1h-1zM4 10h1v1h-1zM11 10h1v1h-1zM5 11h1v1h-1zM10 11h1v1h-1z"]
+  ];
+
+  function chefSprite(className) {
+    return pixelArt(16, 16, CHEF_SPRITE, `cm-sprite ${className || ""}`.trim());
   }
 
   function toggle() {
@@ -905,12 +924,11 @@
     updateProgress();
 
     window.addEventListener("keydown", onKeyDown, true);
-    document.addEventListener("visibilitychange", onVisibilityChange);
 
-    shadow.querySelector(".cm-close").focus({ preventScroll: true });
-    updateWakeButton();
+    // Focus the panel itself: keyboard scrolling works straight away and no
+    // focus ring appears on a button nobody pressed.
+    shadow.querySelector(".cm-shell").focus({ preventScroll: true });
     loadPrefs();
-    if (state.keepAwake) acquireWakeLock();
   }
 
   function close() {
@@ -918,8 +936,6 @@
     state.active = false;
 
     window.removeEventListener("keydown", onKeyDown, true);
-    document.removeEventListener("visibilitychange", onVisibilityChange);
-    releaseWakeLock();
 
     state.root?.remove();
     state.root = null;
@@ -979,46 +995,57 @@
     const toolbar = h(
       "div",
       { class: "cm-toolbar" },
-      h("span", { class: "cm-source", text: location.hostname.replace(/^www\./, "") }),
+      h(
+        "div",
+        { class: "cm-brand" },
+        chefSprite(),
+        h(
+          "div",
+          { class: "cm-brand-text" },
+          h("span", { class: "cm-app-name", text: "Chef's Mode" }),
+          h(
+            "span",
+            { class: "cm-source" },
+            h("span", { class: "cm-source-verb", text: "cooking from " }),
+            h("span", { class: "cm-source-site", text: location.hostname.replace(/^www\./, "") })
+          )
+        )
+      ),
       h(
         "div",
         { class: "cm-tools" },
-        WAKE_LOCK_SUPPORTED
-          ? h(
-              "button",
-              {
-                class: "cm-tool cm-wake",
-                "aria-label": "Keep screen on",
-                "aria-pressed": String(state.keepAwake),
-                onclick: () => setKeepAwake(!state.keepAwake)
-              },
-              h("span", { class: "cm-wake-label", text: "Keep screen on" }),
-              h("span", { class: "cm-switch", "aria-hidden": "true" })
-            )
-          : null,
-        h("button", {
-          class: "cm-tool",
-          "data-action": "smaller",
-          "aria-label": "Smaller text",
-          title: "Smaller text",
-          text: "A\u2212",
-          onclick: () => applyScale(state.scale - SCALE_STEP)
-        }),
-        h("button", {
-          class: "cm-tool cm-tool-large",
-          "data-action": "larger",
-          "aria-label": "Larger text",
-          title: "Larger text",
-          text: "A+",
-          onclick: () => applyScale(state.scale + SCALE_STEP)
-        }),
-        h("button", {
-          class: "cm-tool cm-close",
-          "aria-label": "Close Chef's Mode",
-          title: "Close (Esc)",
-          text: "\u00d7",
-          onclick: close
-        })
+        h(
+          "button",
+          {
+            class: "cm-tool cm-size",
+            "data-action": "smaller",
+            "aria-label": "Smaller text",
+            title: "Smaller text",
+            onclick: () => applyScale(state.scale - SCALE_STEP)
+          },
+          pixelGlyph(PIXEL_SMALLER)
+        ),
+        h(
+          "button",
+          {
+            class: "cm-tool cm-size",
+            "data-action": "larger",
+            "aria-label": "Larger text",
+            title: "Larger text",
+            onclick: () => applyScale(state.scale + SCALE_STEP)
+          },
+          pixelGlyph(PIXEL_LARGER)
+        ),
+        h(
+          "button",
+          {
+            class: "cm-tool cm-close",
+            "aria-label": "Close Chef's Mode",
+            title: "Close (Esc)",
+            onclick: close
+          },
+          pixelGlyph(PIXEL_CLOSE)
+        )
       )
     );
 
@@ -1036,9 +1063,12 @@
       );
     }
 
+    // The photo is a thumbnail beside the title, so the ingredients and
+    // method stay on the first screen.
     const header = h(
       "header",
-      { class: "cm-header" },
+      { class: hero ? "cm-header has-hero" : "cm-header" },
+      hero,
       h("h1", { class: "cm-title", id: "cm-title", text: recipe.title || "Recipe" }),
       metaItems.length
         ? h(
@@ -1056,6 +1086,7 @@
       main = h(
         "div",
         { class: "cm-nothing" },
+        chefSprite("cm-sprite-large"),
         h("p", { text: "Couldn't find a recipe on this page." }),
         h("p", {
           class: "cm-muted",
@@ -1074,11 +1105,21 @@
           );
     }
 
+    // Shown once every step is ticked off (see updateProgress).
+    const finish = hasSteps
+      ? h(
+          "div",
+          { class: "cm-finish", hidden: true, role: "status" },
+          chefSprite("cm-sprite-large"),
+          h("p", { text: "All done. Enjoy!" })
+        )
+      : null;
+
     return h(
       "div",
-      { class: "cm-shell" },
+      { class: "cm-shell", tabindex: "-1" },
       toolbar,
-      h("div", { class: "cm-card" }, hero, header, main)
+      h("div", { class: "cm-card" }, header, main, finish)
     );
   }
 
@@ -1207,7 +1248,7 @@
                 updateProgress();
               }
             }),
-            h("span", { class: "cm-check", "aria-hidden": "true" }),
+            h("span", { class: "cm-check", "aria-hidden": "true" }, pixelGlyph(PIXEL_CHECK)),
             h("span", { class: "cm-ingredient-text", text })
           )
         );
@@ -1293,6 +1334,12 @@
         if (isCurrent) currentSet = true;
       }
     });
+
+    const finish = state.shadow.querySelector(".cm-finish");
+    if (finish) {
+      const steps = Array.from(state.shadow.querySelectorAll(".cm-steps li[data-index]"));
+      finish.hidden = !steps.every((li) => state.doneSteps.has(Number(li.dataset.index)));
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -1310,10 +1357,15 @@
       /* Warm cream background, tomato-red text */
       --cm-bg: #fbf1ea;
       --cm-fg: #c23a1c;
+      /* Faded red means "done" (ticked ingredients, finished steps). Labels
+         use full red, which is the lightest red that stays readable. */
       --cm-muted: rgba(194, 58, 28, 0.7);
       --cm-faint: rgba(194, 58, 28, 0.22);
       --cm-tint: rgba(194, 58, 28, 0.06);
       --cm-accent: #c23a1c;
+      /* Dark brown from the chef sprite's outline, for the text you read
+         while cooking: times, ingredients and steps. */
+      --cm-ink: #3d1209;
       --cm-font: "Chefs Mode Inter", "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
     }
 
@@ -1329,6 +1381,7 @@
       font-family: var(--cm-font);
       font-size: 16px;
       line-height: 1.4;
+      outline: none;
       text-align: left;
       -webkit-font-smoothing: antialiased;
     }
@@ -1347,14 +1400,41 @@
       border-bottom: 1px solid var(--cm-faint);
     }
 
-    .cm-source {
+    .cm-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    /* Pixel art: sizes are whole multiples of the 16px sprite grid. */
+    .cm-sprite { display: block; flex-shrink: 0; width: 32px; height: 32px; }
+    .cm-sprite-large { width: 64px; height: 64px; }
+
+    .cm-brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      line-height: 1.2;
+    }
+
+    .cm-app-name {
       font-size: 15px;
+      font-weight: 500;
       text-transform: lowercase;
-      color: var(--cm-muted);
+      white-space: nowrap;
+    }
+
+    .cm-source {
+      font-size: 13px;
+      text-transform: lowercase;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+
+    .cm-source-verb { color: var(--cm-muted); }
+    .cm-source-site { font-weight: 500; }
 
     .cm-tools {
       display: flex;
@@ -1362,42 +1442,6 @@
       gap: 4px;
       flex-shrink: 0;
     }
-
-    /* "Keep screen on" switch. Outlined while it's switched on; filled
-       solid while Chrome is actually keeping the screen on. */
-    .cm-tool.cm-wake {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      margin-right: 8px;
-      padding: 0 10px;
-      font-size: 14px;
-      text-transform: lowercase;
-      color: var(--cm-muted);
-    }
-    .cm-tool.cm-wake[aria-pressed="true"] { color: var(--cm-fg); }
-
-    .cm-switch {
-      position: relative;
-      width: 30px;
-      height: 18px;
-      border: 1.5px solid var(--cm-muted);
-      transition: background 0.15s ease, border-color 0.15s ease;
-    }
-    .cm-switch::after {
-      content: "";
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      width: 11px;
-      height: 11px;
-      background: var(--cm-muted);
-      transition: transform 0.15s ease, background 0.15s ease;
-    }
-    .cm-wake[aria-pressed="true"] .cm-switch { border-color: var(--cm-fg); }
-    .cm-wake[aria-pressed="true"] .cm-switch::after { transform: translateX(12px); background: var(--cm-fg); }
-    .cm-wake.is-held .cm-switch { background: var(--cm-fg); }
-    .cm-wake.is-held .cm-switch::after { background: var(--cm-bg); }
 
     .cm-tool {
       font: inherit;
@@ -1411,10 +1455,11 @@
       padding: 0 8px;
       cursor: pointer;
     }
-    .cm-tool-large { font-size: 18px; }
+    .cm-tool { display: inline-grid; place-items: center; }
+    .cm-size svg { width: 18px; height: 14px; }
     .cm-tool:hover:not([disabled]) { background: var(--cm-faint); }
     .cm-tool[disabled] { opacity: 0.35; cursor: default; }
-    .cm-close { font-size: 28px; line-height: 1; font-weight: 300; }
+    .cm-close svg { width: 14px; height: 14px; }
 
     :focus { outline: none; }
     :focus-visible { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
@@ -1429,24 +1474,38 @@
       gap: 48px;
     }
 
+    .cm-header {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* When the photo is taller, title and times are centred on it as one
+       block (the two 1fr rows share the extra height). When a long title
+       makes the text taller, those rows collapse and the photo stays level
+       with the top of the title instead of drifting down the page. At equal
+       heights both rules give the same layout, so nothing jumps. */
+    .cm-header.has-hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(180px, 24vw, 300px);
+      grid-template-rows: 1fr auto auto 1fr;
+      column-gap: 48px;
+      row-gap: 0;
+    }
+    .cm-header.has-hero .cm-hero { grid-column: 2; grid-row: 1 / -1; align-self: start; }
+    .cm-header.has-hero .cm-title { grid-column: 1; grid-row: 2; }
+    .cm-header.has-hero .cm-meta { grid-column: 1; grid-row: 3; margin-top: 24px; }
+
     .cm-hero {
-      border-radius: 0;
       overflow: hidden;
       background: var(--cm-tint);
-      aspect-ratio: 16 / 6;
-      max-height: 420px;
+      aspect-ratio: 4 / 3;
     }
     .cm-hero img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
-    }
-
-    .cm-header {
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
     }
 
     .cm-title {
@@ -1457,6 +1516,10 @@
       letter-spacing: -0.04em;
       text-transform: lowercase;
       text-wrap: balance;
+      /* A word wider than the column (big text on a phone) breaks instead
+         of running under the photo. */
+      overflow-wrap: break-word;
+      hyphens: auto;
     }
 
     .cm-meta {
@@ -1467,8 +1530,8 @@
       text-transform: lowercase;
     }
     .cm-meta-item { display: flex; flex-direction: column; gap: 2px; }
-    .cm-meta dt { font-size: 15px; color: var(--cm-muted); }
-    .cm-meta dd { margin: 0; font-size: calc(16px * var(--cm-scale)); }
+    .cm-meta dt { font-size: 15px; }
+    .cm-meta dd { margin: 0; font-size: calc(16px * var(--cm-scale)); color: var(--cm-ink); }
 
     .cm-main {
       display: grid;
@@ -1485,10 +1548,10 @@
       margin: 0 0 16px;
       padding-bottom: 12px;
       border-bottom: 1px solid var(--cm-faint);
-      font-size: 16px;
-      font-weight: 400;
+      font-size: calc(20px * var(--cm-scale));
+      font-weight: 500;
       text-transform: lowercase;
-      color: var(--cm-muted);
+      color: var(--cm-fg);
     }
 
     h3 {
@@ -1499,7 +1562,7 @@
       color: var(--cm-accent);
     }
 
-    .cm-progress { font-variant-numeric: tabular-nums; color: var(--cm-muted); }
+    .cm-progress { font-size: 15px; font-weight: 400; font-variant-numeric: tabular-nums; }
 
     .cm-main.is-single { grid-template-columns: minmax(0, 1fr); }
 
@@ -1575,25 +1638,31 @@
       flex-shrink: 0;
       width: 1.3em;
       height: 1.3em;
-      margin-top: 0.12em;
+      /* Top of the line box: centres the box on the text's capitals. */
+      margin-top: 0;
       border: 2px solid var(--cm-fg);
       border-radius: 0;
       display: grid;
       place-items: center;
       transition: background 0.12s ease, border-color 0.12s ease;
     }
-    .cm-check::after {
-      content: "\\2713";
-      font-size: 0.8em;
+    /* Fixed at 2px per pixel so the glyph stays crisp at every text size. */
+    .cm-check svg {
+      width: 14px;
+      height: 10px;
       color: var(--cm-bg);
       opacity: 0;
     }
     .cm-ingredient input:checked + .cm-check { background: var(--cm-fg); border-color: var(--cm-fg); }
-    .cm-ingredient input:checked + .cm-check::after { opacity: 1; }
+    .cm-ingredient input:checked + .cm-check svg { opacity: 1; }
     .cm-ingredient input:focus-visible + .cm-check { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
 
-    .is-done .cm-ingredient-text,
-    .cm-steps li.is-done {
+    .cm-ingredient-text { color: var(--cm-ink); }
+
+    /* Used-up ingredients are struck through; finished steps just fade, so
+       long steps don't turn into a block of crossed-out lines. */
+    .cm-steps li.is-done { color: var(--cm-muted); }
+    .is-done .cm-ingredient-text {
       color: var(--cm-muted);
       text-decoration: line-through;
       text-decoration-thickness: 1px;
@@ -1608,6 +1677,7 @@
       margin: 0 -12px;
       border-radius: 0;
       cursor: pointer;
+      color: var(--cm-ink);
       transition: background 0.12s ease, color 0.12s ease;
     }
     .cm-steps li + li { border-top: 1px solid var(--cm-faint); }
@@ -1624,13 +1694,13 @@
     }
     .cm-steps li.is-current {
       background: rgba(194, 58, 28, 0.08);
-      box-shadow: inset 3px 0 0 var(--cm-accent);
+      box-shadow: inset 4px 0 0 var(--cm-accent);
     }
-    .cm-steps li.is-current::before { color: var(--cm-accent); }
+    /* Step numbers stay red; finished ones fade with their step. */
+    .cm-steps li:not(.is-done)::before { color: var(--cm-accent); }
 
     .cm-hint, .cm-empty, .cm-muted {
-      font-size: 13px;
-      color: var(--cm-muted);
+      font-size: 15px;
       margin: 0 0 8px;
     }
 
@@ -1640,6 +1710,19 @@
       max-width: 40em;
     }
     .cm-nothing p { margin: 0 0 12px; }
+    .cm-nothing .cm-sprite { margin-bottom: 24px; }
+
+    .cm-finish {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding-top: 32px;
+      border-top: 1px solid var(--cm-faint);
+      font-size: calc(24px * var(--cm-scale));
+      text-transform: lowercase;
+    }
+    .cm-finish[hidden] { display: none; }
+    .cm-finish p { margin: 0; }
 
     @media (max-width: 900px) {
       .cm-main { grid-template-columns: minmax(0, 1fr); gap: 48px; }
@@ -1648,9 +1731,15 @@
     @media (max-width: 600px) {
       .cm-toolbar { padding: 8px 16px; }
       .cm-card { padding: 20px 16px 64px; gap: 32px; }
-      .cm-hero { aspect-ratio: 16 / 9; }
-      .cm-wake-label { display: none; }
-      .cm-wake { margin-right: 0; }
+      /* The title is already the biggest text, so on phones it stays at
+         40px: any bigger and a long word no longer fits beside the
+         thumbnail. A+ still scales everything else. */
+      .cm-title { font-size: 40px; }
+      /* Thumbnail beside the title only; the times use the full width. */
+      .cm-header.has-hero { grid-template-columns: minmax(0, 1fr) 96px; grid-template-rows: auto auto; column-gap: 16px; }
+      .cm-header.has-hero .cm-hero { grid-row: 1; align-self: start; }
+      .cm-header.has-hero .cm-title { grid-row: 1; align-self: center; }
+      .cm-header.has-hero .cm-meta { grid-column: 1 / -1; grid-row: 2; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1669,8 +1758,7 @@
       shape: state.shape,
       checkedIngredients: Array.from(state.checkedIngredients),
       doneSteps: Array.from(state.doneSteps),
-      scale: state.scale,
-      keepAwake: state.keepAwake
+      scale: state.scale
     };
   }
 

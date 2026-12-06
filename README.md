@@ -10,8 +10,7 @@ Recipe sites are full of filler. Chef's Mode:
 
 - **Reads the recipe** from the page using Schema.org data when available, or by finding common patterns (ingredients list, instructions, main image).
 - **Opens a full-screen overlay** with a warm cream background, tomato-red text and large type so you can read from a distance while cooking.
-- **Lets you tick off ingredients** and **tap steps to mark them done**; the next step is highlighted, and your progress is kept if you close and reopen on the same page.
-- **Keeps your screen on** while the overlay is open, so it doesn't lock with flour on your hands. Turn it off with the **Keep screen on** switch in the top bar; your choice is remembered.
+- **Lets you tick off ingredients** and **tap steps to mark them done**; finished steps fade and the next one is highlighted, and your progress is kept if you close and reopen on the same page.
 - **Adjustable text size** (A− / A+), remembered between recipes.
 - **Runs entirely in your browser**—no data is sent to any server, and the extension only touches a page when you click it.
 
@@ -42,9 +41,9 @@ chefs-mode/
 ├── manifest.json       # Chrome extension manifest (Manifest V3)
 ├── background.js       # Toolbar click / shortcut: injects the content script
 ├── contentScript.js    # Recipe extraction + overlay UI and styles
-├── icons/              # Toolbar icons
+├── icons/              # Chef sprite (icon.svg) and toolbar PNGs
 ├── tests/              # Playwright tests, recipe URLs and saved copies
-└── tools/make_icons.py # Regenerates the icons (no dependencies)
+└── tools/make_icons.py # Renders the toolbar PNGs from icons/icon.svg
 ```
 
 ## Testing

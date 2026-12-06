@@ -42,7 +42,7 @@ test("opens with the recipe and closes on a second click", async ({ page }) => {
   const overlay = await readOverlay(page);
   expect(overlay).toMatchObject({
     title: "Fluffy Pancakes",
-    source: "recipes.example",
+    source: "cooking from recipes.example",
     meta: { Serves: "4 servings", Prep: "10 min", Cook: "20 min", Total: "30 min" },
     ingredients: ["200g flour", "2 eggs", "300ml milk", "1 tbsp sugar"],
     hasImage: true,
@@ -59,7 +59,8 @@ test("opens with the recipe and closes on a second click", async ({ page }) => {
 test("Esc and the close button close it", async ({ page }) => {
   await openPage(page);
   await toggleChefsMode(page);
-  await expect(shadow(page, ".cm-close")).toBeFocused();
+  // Focus goes to the overlay itself, not a button (no stray focus ring).
+  await expect(shadow(page, ".cm-shell")).toBeFocused();
   await page.keyboard.press("Escape");
   expect(await isOpen(page)).toBe(false);
 
