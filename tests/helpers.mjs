@@ -1,4 +1,4 @@
-// Shared helpers: run Chef's Mode on a page and read what the overlay shows.
+// Shared helpers: run Chef Fito on a page and read what the overlay shows.
 //
 // The content script is evaluated in the page the same way background.js
 // injects it, with a small stand-in for the chrome.* APIs it uses
@@ -22,11 +22,11 @@ const PIXEL = Buffer.from(
 // reload like they do in the real extension.
 const CHROME_STUB = `(() => {
   if (window.chrome && window.chrome.storage) return;
-  const KEY = "__chefsModeTestStorage";
+  const KEY = "__chefFitoTestStorage";
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } };
   const write = (data) => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {} };
   window.chrome = Object.assign(window.chrome || {}, {
-    runtime: { lastError: undefined, getURL: (p) => "https://chefs-mode.invalid/" + p },
+    runtime: { lastError: undefined, getURL: (p) => "https://chef-fito.invalid/" + p },
     storage: { local: {
       get(keys, cb) { const all = read(); const out = {}; [].concat(keys).forEach((k) => { if (k in all) out[k] = all[k]; }); setTimeout(() => cb(out), 0); },
       set(items, cb) { write(Object.assign(read(), items)); if (cb) setTimeout(cb, 0); }
@@ -55,45 +55,45 @@ export async function routeOffline(context, url, html) {
 
 // Same as clicking the toolbar button: injects the script, which toggles.
 // page.evaluate goes through the DevTools protocol, so page CSP can't block it.
-export async function toggleChefsMode(page) {
+export async function toggleChefFito(page) {
   await page.evaluate(CONTENT_SCRIPT);
 }
 
 export async function isOpen(page) {
-  return page.evaluate(() => !!document.querySelector("chefs-mode-root"));
+  return page.evaluate(() => !!document.querySelector("chef-fito-root"));
 }
 
 // Everything the overlay shows, as plain data.
 export async function readOverlay(page) {
   return page.evaluate(() => {
-    const root = document.querySelector("chefs-mode-root");
+    const root = document.querySelector("chef-fito-root");
     if (!root || !root.shadowRoot) return null;
     const s = root.shadowRoot;
     const text = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
     const meta = {};
-    s.querySelectorAll(".cm-meta-item").forEach((item) => {
+    s.querySelectorAll(".cf-meta-item").forEach((item) => {
       meta[text(item.querySelector("dt"))] = text(item.querySelector("dd"));
     });
     return {
-      title: text(s.querySelector(".cm-title")),
-      source: text(s.querySelector(".cm-source")),
+      title: text(s.querySelector(".cf-title")),
+      source: text(s.querySelector(".cf-source")),
       meta,
-      ingredients: Array.from(s.querySelectorAll(".cm-ingredient-text")).map(text),
-      ingredientGroups: Array.from(s.querySelectorAll(".cm-ingredients h3")).map(text),
-      steps: Array.from(s.querySelectorAll(".cm-steps li[data-index]")).map(text),
-      stepGroups: Array.from(s.querySelectorAll(".cm-steps h3")).map(text),
-      subRecipes: Array.from(s.querySelectorAll(".cm-subrecipe-title")).map(text),
-      hasImage: !!s.querySelector(".cm-hero img"),
-      nothingFound: !!s.querySelector(".cm-nothing")
+      ingredients: Array.from(s.querySelectorAll(".cf-ingredient-text")).map(text),
+      ingredientGroups: Array.from(s.querySelectorAll(".cf-ingredients h3")).map(text),
+      steps: Array.from(s.querySelectorAll(".cf-steps li[data-index]")).map(text),
+      stepGroups: Array.from(s.querySelectorAll(".cf-steps h3")).map(text),
+      subRecipes: Array.from(s.querySelectorAll(".cf-subrecipe-title")).map(text),
+      hasImage: !!s.querySelector(".cf-hero img"),
+      nothingFound: !!s.querySelector(".cf-nothing")
     };
   });
 }
 
-// Load a saved page offline, open Chef's Mode and return the overlay data.
+// Load a saved page offline, open Chef Fito and return the overlay data.
 export async function extractOffline(page, url, html) {
   await routeOffline(page.context(), url, html);
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  await toggleChefsMode(page);
+  await toggleChefFito(page);
   return readOverlay(page);
 }
 
@@ -183,7 +183,7 @@ export async function acceptConsent(page) {
 // itemprop and image URLs stay, because extraction relies on them.
 export function trimPageInBrowser({ sourceUrl, capturedAt }) {
   const doc = document.documentElement.cloneNode(true);
-  const drop = "script:not([type='application/ld+json']), style, link, noscript, iframe, frame, svg, video, audio, canvas, template, object, embed, source, chefs-mode-root";
+  const drop = "script:not([type='application/ld+json']), style, link, noscript, iframe, frame, svg, video, audio, canvas, template, object, embed, source, chef-fito-root";
   doc.querySelectorAll(drop).forEach((el) => el.remove());
   const head = doc.querySelector("head");
   if (head) {

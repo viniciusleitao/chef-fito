@@ -1,4 +1,4 @@
-// Small hand-written pages, one per markup pattern Chef's Mode has to handle.
+// Small hand-written pages, one per markup pattern Chef Fito has to handle.
 // They are not copies of real sites (those live in fixtures/sites); they pin
 // down each extraction path so a change to one can't quietly break another.
 //

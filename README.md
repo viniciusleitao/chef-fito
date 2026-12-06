@@ -60,7 +60,7 @@ npm run save-pages                # save copies of pages that have none (needs i
 
 GitHub runs `npm test` on every push and pull request. To block merging when it fails, turn on branch protection for `main` (Settings → Branches) and make the **test** check required.
 
-- **`tests/recipe-urls.txt`**: the recipe pages Chef's Mode must handle, one URL per line, grouped by country (US, UK, FR, ES, IT, DE, BR, PT, MX, AU, JP, IN). Each page must give a title, at least two ingredients and at least one step.
+- **`tests/recipe-urls.txt`**: the recipe pages Chef Fito must handle, one URL per line, grouped by country (US, UK, FR, ES, IT, DE, BR, PT, MX, AU, JP, IN). Each page must give a title, at least two ingredients and at least one step.
 - **`tests/pages/`**: a saved copy of each of those pages (scripts, styles and media removed), so the same check runs offline. Copies don't update themselves: `npm run save-pages -- --all` saves every page again, `npm run save-pages -- marmiton` only the URLs containing "marmiton".
 - **`tests/overlay.spec.mjs`**: opening and closing (click, Esc, ×), ticking ingredients and steps, progress kept on reopen, text size remembered, focus kept in the overlay.
 - **`tests/extension.spec.mjs`**: the real extension loads in Chromium, the manifest points at real files, and permissions stay minimal.

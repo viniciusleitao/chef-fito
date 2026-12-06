@@ -1,7 +1,7 @@
 {
-  "name": "chefs-mode",
+  "name": "chef-fito",
   "private": true,
-  "description": "Tests for the Chef's Mode Chrome extension. The extension itself has no build step.",
+  "description": "Tests for the Chef Fito Chrome extension. The extension itself has no build step.",
   "scripts": {
     "test": "playwright test --project=offline --project=recipe-urls",
     "test:offline": "playwright test --project=offline --project=saved-pages",

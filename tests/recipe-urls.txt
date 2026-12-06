@@ -1,7 +1,7 @@
-# Recipe pages Chef's Mode must handle. CI opens each one, runs Chef's Mode
+# Recipe pages Chef Fito must handle. CI opens each one, runs Chef Fito
 # and fails if no recipe comes out. One URL per line; # starts a comment.
 # Add a page by adding its URL. Remove one that keeps failing for reasons
-# outside Chef's Mode (gone, blocks automated visits).
+# outside Chef Fito (gone, blocks automated visits).
 
 # United States
 https://www.allrecipes.com/recipe/23600/worlds-best-lasagna/

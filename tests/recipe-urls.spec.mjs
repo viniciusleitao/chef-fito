@@ -1,10 +1,10 @@
-// Every page in recipe-urls.txt must give a recipe in Chef's Mode: a title,
+// Every page in recipe-urls.txt must give a recipe in Chef Fito: a title,
 // at least two ingredients and at least one step.
 //
 // Project "recipe-urls" opens the live pages (needs internet; CI runs it).
 // Project "saved-pages" uses the copies in tests/pages instead, offline.
 import { test, expect } from "@playwright/test";
-import { RECIPE_URLS, installChromeStub, openLive, readSavedPage, extractOffline, toggleChefsMode, readOverlay } from "./helpers.mjs";
+import { RECIPE_URLS, installChromeStub, openLive, readSavedPage, extractOffline, toggleChefFito, readOverlay } from "./helpers.mjs";
 
 for (const url of RECIPE_URLS) {
   test(url, async ({ page, context }) => {
@@ -17,7 +17,7 @@ for (const url of RECIPE_URLS) {
     } else {
       const res = await openLive(page, url);
       expect(res?.status(), "page loads").toBeLessThan(400);
-      await toggleChefsMode(page);
+      await toggleChefFito(page);
       recipe = await readOverlay(page);
     }
     expect(recipe, "overlay opens").not.toBeNull();

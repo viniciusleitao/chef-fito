@@ -1,6 +1,6 @@
 // How the overlay behaves: opening, closing, ticking things off, text size.
 import { test, expect } from "@playwright/test";
-import { installChromeStub, routeOffline, toggleChefsMode, isOpen, readOverlay } from "./helpers.mjs";
+import { installChromeStub, routeOffline, toggleChefFito, isOpen, readOverlay } from "./helpers.mjs";
 
 const URL = "https://recipes.example/pancakes";
 const PAGE = `<!doctype html><html><head><title>Pancakes | Example</title>
@@ -25,7 +25,7 @@ const PAGE = `<!doctype html><html><head><title>Pancakes | Example</title>
 const NOT_A_RECIPE = `<!doctype html><html><head><title>About us</title></head>
 <body><h1>About us</h1><p>We are a small team.</p></body></html>`;
 
-const shadow = (page, selector) => page.locator("chefs-mode-root").locator(selector);
+const shadow = (page, selector) => page.locator("chef-fito-root").locator(selector);
 
 test.beforeEach(async ({ context }) => {
   await installChromeStub(context);
@@ -38,7 +38,7 @@ async function openPage(page, html = PAGE) {
 
 test("opens with the recipe and closes on a second click", async ({ page }) => {
   await openPage(page);
-  await toggleChefsMode(page);
+  await toggleChefFito(page);
   const overlay = await readOverlay(page);
   expect(overlay).toMatchObject({
     title: "Fluffy Pancakes",
@@ -51,63 +51,63 @@ test("opens with the recipe and closes on a second click", async ({ page }) => {
   expect(overlay.steps).toHaveLength(3);
   expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("hidden");
 
-  await toggleChefsMode(page);
+  await toggleChefFito(page);
   expect(await isOpen(page)).toBe(false);
   expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("");
 });
 
 test("Esc and the close button close it", async ({ page }) => {
   await openPage(page);
-  await toggleChefsMode(page);
+  await toggleChefFito(page);
   // Focus goes to the overlay itself, not a button (no stray focus ring).
-  await expect(shadow(page, ".cm-shell")).toBeFocused();
+  await expect(shadow(page, ".cf-shell")).toBeFocused();
   await page.keyboard.press("Escape");
   expect(await isOpen(page)).toBe(false);
 
-  await toggleChefsMode(page);
-  await shadow(page, ".cm-close").click();
+  await toggleChefFito(page);
+  await shadow(page, ".cf-close").click();
   expect(await isOpen(page)).toBe(false);
 });
 
 test("ticks ingredients and steps, and keeps them when reopened", async ({ page }) => {
   await openPage(page);
-  await toggleChefsMode(page);
-  await shadow(page, ".cm-ingredient").nth(1).click();
+  await toggleChefFito(page);
+  await shadow(page, ".cf-ingredient").nth(1).click();
   await expect(shadow(page, "[data-progress='ingredients']")).toHaveText("1/4");
 
-  await shadow(page, ".cm-steps li").first().click();
+  await shadow(page, ".cf-steps li").first().click();
   await expect(shadow(page, "[data-progress='steps']")).toHaveText("1/3");
-  await expect(shadow(page, ".cm-steps li").nth(1)).toHaveClass(/is-current/);
+  await expect(shadow(page, ".cf-steps li").nth(1)).toHaveClass(/is-current/);
 
-  await toggleChefsMode(page); // close
-  await toggleChefsMode(page); // reopen
+  await toggleChefFito(page); // close
+  await toggleChefFito(page); // reopen
   await expect(shadow(page, "[data-progress='ingredients']")).toHaveText("1/4");
-  await expect(shadow(page, ".cm-steps li").first()).toHaveClass(/is-done/);
+  await expect(shadow(page, ".cf-steps li").first()).toHaveClass(/is-done/);
 });
 
 test("remembers text size after a reload", async ({ page }) => {
   await openPage(page);
-  await toggleChefsMode(page);
+  await toggleChefFito(page);
   await shadow(page, "[data-action='larger']").click();
   await shadow(page, "[data-action='larger']").click();
-  const scale = () => page.evaluate(() => document.querySelector("chefs-mode-root").style.getPropertyValue("--cm-scale"));
+  const scale = () => page.evaluate(() => document.querySelector("chef-fito-root").style.getPropertyValue("--cf-scale"));
   expect(await scale()).toBe("1.2");
 
   await page.reload();
-  await toggleChefsMode(page);
+  await toggleChefFito(page);
   await expect.poll(scale).toBe("1.2");
 });
 
 test("keeps keyboard focus inside the overlay", async ({ page }) => {
   await openPage(page);
-  await toggleChefsMode(page);
+  await toggleChefFito(page);
   for (let i = 0; i < 30; i++) await page.keyboard.press("Tab");
-  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("CHEFS-MODE-ROOT");
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("CHEF-FITO-ROOT");
 });
 
 test("says so when the page has no recipe", async ({ page }) => {
   await openPage(page, NOT_A_RECIPE);
-  await toggleChefsMode(page);
+  await toggleChefFito(page);
   const overlay = await readOverlay(page);
   expect(overlay.nothingFound).toBe(true);
   expect(overlay.title).toBe("About us");
