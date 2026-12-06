@@ -1066,7 +1066,12 @@
           "div",
           { class: "cm-brand-text" },
           h("span", { class: "cm-app-name", text: "Chef's Mode" }),
-          h("span", { class: "cm-source", text: location.hostname.replace(/^www\./, "") })
+          h(
+            "span",
+            { class: "cm-source" },
+            h("span", { class: "cm-source-verb", text: "cooking from " }),
+            h("span", { class: "cm-source-site", text: location.hostname.replace(/^www\./, "") })
+          )
         )
       ),
       h(
@@ -1508,6 +1513,9 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+
+    .cm-source-verb { color: var(--cm-muted); }
+    .cm-source-site { font-weight: 500; }
 
     .cm-tools {
       display: flex;
