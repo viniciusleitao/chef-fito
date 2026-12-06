@@ -5,7 +5,8 @@
   "scripts": {
     "test": "playwright test --project=offline --project=recipe-urls",
     "test:offline": "playwright test --project=offline --project=saved-pages",
-    "save-pages": "node tests/save-pages.mjs"
+    "save-pages": "node tests/save-pages.mjs",
+    "package": "sh tools/package.sh"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"
