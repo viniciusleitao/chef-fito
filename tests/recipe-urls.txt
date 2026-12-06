@@ -1,0 +1,68 @@
+# Recipe pages Chef's Mode must handle. CI opens each one, runs Chef's Mode
+# and fails if no recipe comes out. One URL per line; # starts a comment.
+# Add a page by adding its URL. Remove one that keeps failing for reasons
+# outside Chef's Mode (gone, blocks automated visits).
+
+# United States
+https://www.allrecipes.com/recipe/23600/worlds-best-lasagna/
+https://www.foodnetwork.com/recipes/food-network-kitchen/classic-banana-bread-3361704
+https://www.seriouseats.com/baked-brie-dip-recipe-12263398
+https://www.simplyrecipes.com/sticky-toffee-blondies-recipe-12247000
+https://www.tasteofhome.com/recipes/christmas-crackle-salad/
+
+# United Kingdom
+https://www.bbcgoodfood.com/recipes/pasta-purple-sprouting-broccoli-with-anchovies-garlic-preserved-lemon
+https://www.jamieoliver.com/recipes/fruit/banana-bread/
+https://www.bbc.co.uk/food/recipes/how_to_make_pancakes_02824
+https://www.mob.co.uk/recipes/lazy-butter-chicken
+
+# France
+https://www.marmiton.org/recettes/recette_paleron-aux-carottes_31823.aspx
+https://www.750g.com/gateau-au-chocolat-r1398.htm
+https://www.ptitchef.com/recettes/entree/friands-feuilletes-au-fromage-recette-super-facile-et-regressive-fid-1582645
+https://cuisine.journaldesfemmes.fr/recette/305309-buche-de-noel
+
+# Spain
+https://recetas.elperiodico.com/receta-de-pollo-al-horno-con-limon-y-especias-59259.html
+https://www.directoalpaladar.com/recetas-de-legumbres-y-verduras/como-hacer-lentejas-guisadas-receta
+https://www.hogarmania.com/cocina/recetas/tortilla-de-patatas-al-horno.html
+https://bonviveur.com/es/recetas/croquetas-de-jamon-caseras
+
+# Italy
+https://ricette.giallozafferano.it/Lasagne-ricotta-e-spinaci.html
+https://www.cookist.it/ricetta-tiramisu/
+https://www.lacucinaitaliana.it/ricetta/tomino-peperoncino-scarola-riccia/
+https://www.misya.info/ricetta/tiramisu.htm
+
+# Germany
+https://www.chefkoch.de/rezepte/1269661232125965/Deftige-rote-Bohnensuppe.html
+https://www.lecker.de/einfacher-apfelkuchen-69347.html
+https://www.essen-und-trinken.de/rezepte/33783-rzpt-leckerer-apfelkuchen
+https://eatsmarter.de/rezepte/frikadellen-mit-gemuese-0
+
+# Brazil
+https://www.tudogostoso.com.br/receita/23-bolo-de-cenoura.html
+https://panelinha.com.br/receita/panqueca-de-carne-com-molho-branco
+https://www.receitasnestle.com.br/receitas/brigadeiro
+https://www.receiteria.com.br/receita/pudim-de-leite-condensado/
+https://receitas.globo.com/receitas-da-tv/mais-voce/frango-assado-de-padaria.ghtml
+
+# Portugal
+https://www.pingodoce.pt/receitas/bacalhau-com-natas/
+https://teleculinaria.pt/receitas/bacalhau-cozido-com-todos-2/
+
+# Mexico
+https://www.kiwilimon.com/receta/ponche-de-huevo
+https://www.cocinadelirante.com/recetas/receta-de-pollo-al-horno-con-hierbas-y-limon-super-facil
+
+# Australia
+https://www.recipetineats.com/butter-chicken/
+https://www.womensweeklyfood.com.au/recipe/christmas/easy-shortbread/
+
+# Japan
+https://cookpad.com/jp/recipes/26939301
+https://delishkitchen.tv/recipes/199057563545764991
+
+# India
+https://hebbarskitchen.com/mango-shrikhand-recipe-amrakhand-recipe/
+https://www.archanaskitchen.com/recipe/butter-chicken-recipe-classic-indian-chicken-gravy
