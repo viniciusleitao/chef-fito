@@ -66,7 +66,7 @@ GitHub runs `npm test` on every push and pull request. To block merging when it 
 - **`tests/extension.spec.mjs`**: the real extension loads in Chromium, the manifest points at real files, and permissions stay minimal.
 - **`tests/patterns.spec.mjs`**: small hand-written pages for each kind of recipe markup (JSON-LD, microdata, headings in EN/PT/ES/FR/IT/DE/JA).
 
-To test another site, add its URL to `tests/recipe-urls.txt` and run `npm run save-pages`. Real sites change: if a URL starts failing because the page is gone or the site blocks automated visits, replace it.
+To test another site, add its URL to `tests/recipe-urls.txt` and run `npm run save-pages` (until you do, the offline run skips that URL). Real sites change: if a URL starts failing because the page is gone or the site blocks automated visits, replace it.
 
 ## Privacy
 
