@@ -18,6 +18,8 @@ Best results on sites that use standard recipe markup (Schema.org `Recipe` or `i
 
 ## Installation
 
+Chef Fito is on its way to the Chrome Web Store; the link will go here once it's approved. Until then, install it from source:
+
 1. Clone or download this repo:
    ```bash
    git clone https://github.com/viniciusleitao/chef-fito.git
@@ -43,8 +45,18 @@ chef-fito/
 ├── contentScript.js    # Recipe extraction + overlay UI and styles
 ├── icons/              # Chef sprite (icon.svg) and toolbar PNGs
 ├── tests/              # Playwright tests, recipe URLs and saved copies
-└── tools/make_icons.py # Renders the toolbar PNGs from icons/icon.svg
+└── tools/
+    ├── make_icons.py   # Renders the toolbar PNGs from icons/icon.svg
+    └── package.sh      # Builds the Chrome Web Store zip (npm run package)
 ```
+
+## Releasing to the Chrome Web Store
+
+1. Raise `version` in `manifest.json`. The store only accepts a version higher than the one already published.
+2. Run `npm run test:offline` and make sure everything passes.
+3. Run `npm run package`. It writes `dist/chef-fito-<version>.zip` with only the extension's files (no tests, tools or `node_modules`).
+4. Optional check: unzip it into a temporary folder and load that folder with **Load unpacked**.
+5. Upload the zip in the [Developer Dashboard](https://chrome.google.com/webstore/devconsole) and submit it for review.
 
 ## Testing
 
