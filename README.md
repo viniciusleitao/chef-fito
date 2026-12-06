@@ -43,7 +43,7 @@ chefs-mode/
 ├── background.js       # Toolbar click / shortcut: injects the content script
 ├── contentScript.js    # Recipe extraction + overlay UI and styles
 ├── icons/              # Toolbar icons
-├── tests/              # Playwright tests, site list and saved pages
+├── tests/              # Playwright tests and the list of recipe URLs
 └── tools/make_icons.py # Regenerates the icons (no dependencies)
 ```
 
@@ -54,25 +54,18 @@ Tests use [Playwright](https://playwright.dev) with Chromium. The extension itse
 ```bash
 npm install
 npx playwright install chromium   # first time only
-npm test                          # what CI runs on every pull request
+npm test                          # everything (needs internet)
+npm run test:offline              # only the tests that need no internet
 ```
 
-`npm test` runs fully offline, so it only fails when Chef's Mode itself changes behaviour:
+GitHub runs `npm test` on every push and pull request. To block merging when it fails, turn on branch protection for `main` (Settings → Branches) and make the **test** check required.
 
+- **`tests/recipe-urls.txt`**: the recipe pages Chef's Mode must handle, one URL per line, grouped by country (US, UK, FR, ES, IT, DE, BR, PT, MX, AU, JP, IN). Each page is opened live and must give a title, at least two ingredients and at least one step. To test another site, add its URL.
 - **`tests/overlay.spec.mjs`**: opening and closing (click, Esc, ×), ticking ingredients and steps, progress kept on reopen, text size remembered, focus kept in the overlay.
 - **`tests/extension.spec.mjs`**: the real extension loads in Chromium, the manifest points at real files, and permissions stay minimal.
-- **`tests/patterns.spec.mjs`**: small hand-written pages for each markup pattern (JSON-LD, microdata, heading heuristics in EN/PT/ES/FR/IT/DE/JA).
-- **`tests/sites.spec.mjs`**: saved, trimmed copies of real recipe pages from the sites in `tests/sites.json` (US, UK, FR, ES, IT, DE, BR, PT, MX, AU, JP, IN).
+- **`tests/patterns.spec.mjs`**: small hand-written pages for each kind of recipe markup (JSON-LD, microdata, headings in EN/PT/ES/FR/IT/DE/JA).
 
-### Real recipe sites
-
-`tests/sites.json` lists one recipe page per site. Saved copies live in `tests/fixtures/sites/<country>/<id>.html`, with the expected result next to them in `<id>.json`. Pages are saved once and only change when you refresh them.
-
-- **Add or refresh a site**: add it to `tests/sites.json`, then run `npm run capture -- <id>` (add `--force` to refresh an existing copy). Or run the **capture** workflow in GitHub Actions, which commits the copy to the branch you run it on. Saved copies have their scripts, styles and media removed.
-- **Review it**: the `.json` file is a draft made from what Chef's Mode showed. Check it against the real recipe, then set `"reviewed": true`. Add a `"review"` note for anything odd that comes from the site itself. If Chef's Mode gets the page wrong, put the correct values in `expect` and describe the problem in `knownIssue`. The test is then expected to fail until the bug is fixed.
-- **After changing Chef's Mode**: if a saved page's result changes on purpose, `npm run redraft -- <country>/<id>` rebuilds its draft offline.
-
-To require the tests before merging, turn on branch protection for `main` in GitHub (Settings → Branches) and make the **test** check required.
+Real sites change: if a URL starts failing because the page is gone or the site blocks automated visits, replace it.
 
 ## Privacy
 

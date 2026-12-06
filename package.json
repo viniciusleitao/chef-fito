@@ -3,9 +3,8 @@
   "private": true,
   "description": "Tests for the Chef's Mode Chrome extension. The extension itself has no build step.",
   "scripts": {
-    "test": "playwright test --trace off",
-    "capture": "node tests/tools/capture.mjs",
-    "redraft": "node tests/tools/redraft.mjs"
+    "test": "playwright test",
+    "test:offline": "playwright test --project=offline"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"
