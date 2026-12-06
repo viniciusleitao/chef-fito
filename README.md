@@ -66,11 +66,11 @@ npm test                          # what CI runs on every pull request
 
 ### Real recipe sites
 
-`tests/sites.json` lists the sites. Saved copies live in `tests/fixtures/sites/<country>/<id>.html`, with the expected result next to them in `<id>.json`.
+`tests/sites.json` lists one recipe page per site. Saved copies live in `tests/fixtures/sites/<country>/<id>.html`, with the expected result next to them in `<id>.json`. Pages are saved once and only change when you refresh them.
 
-- **Save pages**: `npm run capture` (or `npm run capture -- fr de`, `-- --force bbcgoodfood`), or run the **capture** workflow in GitHub Actions, which pushes the copies to a `capture/<n>` branch. Each copy has its scripts, styles and media removed.
-- **Review them**: the `.json` file is a draft made from what Chef's Mode showed. Check it against the real recipe, then set `"reviewed": true` (and add a `"review"` note for anything odd that comes from the site itself). After a change to Chef's Mode alters a page's result, `npm run redraft -- <country>/<id>` rebuilds its draft offline. If Chef's Mode gets the page wrong, put the correct values in `expect` and describe the problem in `knownIssue`. The test is then expected to fail until the bug is fixed.
-- **Live check**: `npm run test:live` (or `SITES="it jp" npm run test:live`) visits the real sites. The **live sites** workflow runs it nightly and posts a table in the run summary. It never blocks a merge, because sites change and block bots. A red row means a site needs a look and a fresh copy.
+- **Add or refresh a site**: add it to `tests/sites.json`, then run `npm run capture -- <id>` (add `--force` to refresh an existing copy). Or run the **capture** workflow in GitHub Actions, which commits the copy to the branch you run it on. Saved copies have their scripts, styles and media removed.
+- **Review it**: the `.json` file is a draft made from what Chef's Mode showed. Check it against the real recipe, then set `"reviewed": true`. Add a `"review"` note for anything odd that comes from the site itself. If Chef's Mode gets the page wrong, put the correct values in `expect` and describe the problem in `knownIssue`. The test is then expected to fail until the bug is fixed.
+- **After changing Chef's Mode**: if a saved page's result changes on purpose, `npm run redraft -- <country>/<id>` rebuilds its draft offline.
 
 To require the tests before merging, turn on branch protection for `main` in GitHub (Settings → Branches) and make the **test** check required.
 

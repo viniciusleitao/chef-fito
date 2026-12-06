@@ -22,11 +22,9 @@ test.beforeEach(async ({ context }) => {
 });
 
 test("every site in sites.json has a saved page", () => {
-  const saved = new Set(fixtures.map((f) => f.id));
-  const missing = SITES.filter((s) => !saved.has(s.id)).map((s) => `${s.country}/${s.id}`);
-  test.info().annotations.push({ type: "coverage", description: `${saved.size}/${SITES.length} sites saved` });
-  // Reported, not enforced, until the first capture run has filled them in.
-  if (missing.length) test.info().annotations.push({ type: "missing", description: missing.join(", ") });
+  const saved = new Set(fixtures.map((f) => `${f.country}/${f.id}`));
+  const missing = SITES.map((s) => `${s.country}/${s.id}`).filter((k) => !saved.has(k));
+  expect(missing, "run `npm run capture` for these").toEqual([]);
 });
 
 for (const { country, id } of fixtures) {

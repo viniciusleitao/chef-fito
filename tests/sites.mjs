@@ -1,5 +1,5 @@
-// Working with real recipe sites: the site list, cookie banners, finding a
-// recipe link, and trimming a page down to a small saved copy.
+// Working with real recipe sites: the site list, cookie banners, and
+// trimming a page down to a small saved copy.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { ROOT, toggleChefsMode, readOverlay } from "./helpers.mjs";
@@ -72,50 +72,11 @@ export async function visit(page, url) {
   return res;
 }
 
-// Open the site's recipe page: its pinned url, or else the first link on its
-// discovery page that matches the pattern. Returns how it got there.
+// Open the site's recipe page and fail clearly if the site refuses.
 export async function openRecipePage(page, site) {
-  const tried = [];
-  if (site.url) {
-    const res = await visit(page, site.url).catch((e) => ({ error: e }));
-    if (res && !res.error && res.status() < 400) return { url: page.url(), via: "url" };
-    tried.push(`${site.url}: ${res?.error?.message?.split("\n")[0] || `HTTP ${res?.status()}`}`);
-  }
-  if (site.discover) {
-    await visit(page, site.discover.from);
-    const re = new RegExp(site.discover.match);
-    // Menu, header and footer links are categories, not recipes: skip them.
-    const links = await page.$$eval("a[href]", (as) =>
-      as
-        .filter((a) => !a.closest("nav, header, footer, [role='navigation']"))
-        .map((a) => a.href.split("#")[0].split("?")[0])
-    );
-    const candidates = [...new Set(links.filter((href) => re.test(href)))].slice(0, 8);
-    if (!candidates.length) {
-      const host = new URL(site.discover.from).hostname.replace(/^www\./, "");
-      const sample = [...new Set(links.filter((l) => l.includes(host)))].slice(0, 12);
-      const seen = sample.length ? sample.join(" ") : `none (page title: "${await page.title().catch(() => "")}", ${links.length} links in all)`;
-      throw new Error(`No link matching ${site.discover.match} on ${site.discover.from}. Links seen: ${seen}. ${tried.join("; ")}`);
-    }
-    // Listing and category pages can match too: keep the first real recipe.
-    for (const link of candidates) {
-      const res = await visit(page, link).catch(() => null);
-      if (res && res.status() < 400 && (await hasRecipeData(page))) return { url: page.url(), via: "discover" };
-      tried.push(`${link}: ${res ? (res.status() >= 400 ? `HTTP ${res.status()}` : "no recipe data") : "failed to load"}`);
-    }
-    throw new Error(`None of the matching links had recipe data. ${tried.join("; ")}`);
-  }
-  throw new Error(`Could not open the recipe page. ${tried.join("; ")}`);
-}
-
-// Schema.org Recipe in JSON-LD or microdata.
-export async function hasRecipeData(page) {
-  return page.evaluate(() => {
-    if (document.querySelector("[itemscope][itemtype*='schema.org/Recipe']")) return true;
-    return Array.from(document.querySelectorAll('script[type="application/ld+json"]')).some((s) =>
-      /"@type"\s*:\s*(\[[^\]]*)?"(https?:\/\/schema\.org\/)?Recipe"/.test(s.textContent || "")
-    );
-  });
+  const res = await visit(page, site.url);
+  if (!res || res.status() >= 400) throw new Error(`HTTP ${res?.status()} for ${site.url}`);
+  return { url: page.url() };
 }
 
 export async function runChefsMode(page) {

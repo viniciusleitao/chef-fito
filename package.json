@@ -4,7 +4,6 @@
   "description": "Tests for the Chef's Mode Chrome extension. The extension itself has no build step.",
   "scripts": {
     "test": "playwright test --trace off",
-    "test:live": "LIVE=1 playwright test --project=live --trace off",
     "capture": "node tests/tools/capture.mjs",
     "redraft": "node tests/tools/redraft.mjs"
   },

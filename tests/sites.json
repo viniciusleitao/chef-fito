@@ -1,60 +1,42 @@
 {
-  "_comment": "Recipe sites to test, by country. 'url' is a known recipe page; 'discover' says where to find one (the first link matching 'match') when there is no url or it stops working. Saved copies live in tests/fixtures/sites/<country>/<id>.html.",
+  "_comment": "Recipe sites to test, one recipe page each. Saved copies live in tests/fixtures/sites/<country>/<id>.html. To add a site, add it here and run `npm run capture -- <id>`.",
+  "_left_out": "Refuse automated visits: budgetbytes.com, deliciousmagazine.co.uk, fattoincasadabenedetta.it, cuisineaz.com, anamariabraga.globo.com, taste.com.au. Recetasderechupete.com showed no recipe links; cybercook.com.br now redirects to a supermarket.",
   "sites": [
     {
       "id": "allrecipes",
       "country": "us",
       "name": "Allrecipes",
-      "discover": {
-        "from": "https://www.allrecipes.com/",
-        "match": "^https://www\\.allrecipes\\.com/recipe/\\d+/[^/]+/?$"
-      }
+      "url": "https://www.allrecipes.com/recipe/23600/worlds-best-lasagna/"
     },
     {
       "id": "foodnetwork",
       "country": "us",
       "name": "Food Network",
-      "url": "https://www.foodnetwork.com/recipes/food-network-kitchen/classic-banana-bread-3361704",
-      "discover": {
-        "from": "https://www.foodnetwork.com/recipes",
-        "match": "^https://www\\.foodnetwork\\.com/recipes/[^/]+/[a-z0-9-]+-\\d+$"
-      }
+      "url": "https://www.foodnetwork.com/recipes/food-network-kitchen/classic-banana-bread-3361704"
     },
     {
       "id": "seriouseats",
       "country": "us",
       "name": "Serious Eats",
-      "discover": {
-        "from": "https://www.seriouseats.com/",
-        "match": "^https://www\\.seriouseats\\.com/[a-z0-9-]+-recipe(-\\d+)?$"
-      }
+      "url": "https://www.seriouseats.com/baked-brie-dip-recipe-12263398"
     },
     {
       "id": "simplyrecipes",
       "country": "us",
       "name": "Simply Recipes",
-      "discover": {
-        "from": "https://www.simplyrecipes.com/",
-        "match": "^https://www\\.simplyrecipes\\.com/(recipes/[a-z0-9_]+/|[a-z0-9-]+-recipe-\\d+)$"
-      }
+      "url": "https://www.simplyrecipes.com/sticky-toffee-blondies-recipe-12247000"
     },
     {
       "id": "tasteofhome",
       "country": "us",
       "name": "Taste of Home",
-      "discover": {
-        "from": "https://www.tasteofhome.com/",
-        "match": "^https://www\\.tasteofhome\\.com/recipes/[a-z0-9-]+/?$"
-      }
+      "url": "https://www.tasteofhome.com/recipes/christmas-crackle-salad/"
     },
     {
       "id": "bbcgoodfood",
       "country": "uk",
       "name": "BBC Good Food",
-      "discover": {
-        "from": "https://www.bbcgoodfood.com/",
-        "match": "^https://www\\.bbcgoodfood\\.com/recipes/[a-z0-9-]+$"
-      }
+      "url": "https://www.bbcgoodfood.com/recipes/pasta-purple-sprouting-broccoli-with-anchovies-garlic-preserved-lemon"
     },
     {
       "id": "jamieoliver",
@@ -66,10 +48,7 @@
       "id": "bbcfood",
       "country": "uk",
       "name": "BBC Food",
-      "discover": {
-        "from": "https://www.bbc.co.uk/food",
-        "match": "^https://www\\.bbc\\.co\\.uk/food/recipes/[a-z0-9_]+$"
-      }
+      "url": "https://www.bbc.co.uk/food/recipes/how_to_make_pancakes_02824"
     },
     {
       "id": "mob",
@@ -81,10 +60,7 @@
       "id": "marmiton",
       "country": "fr",
       "name": "Marmiton",
-      "discover": {
-        "from": "https://www.marmiton.org/",
-        "match": "^https://www\\.marmiton\\.org/recettes/recette_[^/]+\\.aspx$"
-      }
+      "url": "https://www.marmiton.org/recettes/recette_paleron-aux-carottes_31823.aspx"
     },
     {
       "id": "750g",
@@ -96,25 +72,19 @@
       "id": "ptitchef",
       "country": "fr",
       "name": "Ptitchef",
-      "discover": {
-        "from": "https://www.ptitchef.com/",
-        "match": "^https://www\\.ptitchef\\.com/recettes/.+-fid-\\d+$"
-      }
+      "url": "https://www.ptitchef.com/recettes/entree/friands-feuilletes-au-fromage-recette-super-facile-et-regressive-fid-1582645"
     },
     {
       "id": "journaldesfemmes",
       "country": "fr",
       "name": "Journal des Femmes Cuisine",
-      "discover": {
-        "from": "https://cuisine.journaldesfemmes.fr/",
-        "match": "^https://cuisine\\.journaldesfemmes\\.fr/recette/\\d+-[a-z0-9-]+$"
-      }
+      "url": "https://cuisine.journaldesfemmes.fr/recette/305309-buche-de-noel"
     },
     {
       "id": "recetasgratis",
       "country": "es",
       "name": "RecetasGratis",
-      "url": "https://www.recetasgratis.net/receta-de-pollo-al-horno-con-limon-y-especias-59259.html"
+      "url": "https://recetas.elperiodico.com/receta-de-pollo-al-horno-con-limon-y-especias-59259.html"
     },
     {
       "id": "directoalpaladar",
@@ -150,10 +120,7 @@
       "id": "lacucinaitaliana",
       "country": "it",
       "name": "La Cucina Italiana",
-      "discover": {
-        "from": "https://www.lacucinaitaliana.it/",
-        "match": "^https://www\\.lacucinaitaliana\\.it/ricetta/.+"
-      }
+      "url": "https://www.lacucinaitaliana.it/ricetta/tomino-peperoncino-scarola-riccia/"
     },
     {
       "id": "misya",
@@ -165,10 +132,7 @@
       "id": "chefkoch",
       "country": "de",
       "name": "Chefkoch",
-      "discover": {
-        "from": "https://www.chefkoch.de/",
-        "match": "^https://www\\.chefkoch\\.de/rezepte/\\d+/[^/]+\\.html$"
-      }
+      "url": "https://www.chefkoch.de/rezepte/1269661232125965/Deftige-rote-Bohnensuppe.html"
     },
     {
       "id": "lecker",
@@ -186,26 +150,19 @@
       "id": "eatsmarter",
       "country": "de",
       "name": "EAT SMARTER",
-      "discover": {
-        "from": "https://eatsmarter.de/rezepte",
-        "match": "^https://eatsmarter\\.de/rezepte/[a-z0-9]+-[a-z0-9-]+$"
-      }
+      "url": "https://eatsmarter.de/rezepte/frikadellen-mit-gemuese-0"
     },
     {
       "id": "tudogostoso",
       "country": "br",
       "name": "TudoGostoso",
-      "discover": {
-        "from": "https://www.tudogostoso.com.br/",
-        "match": "^https://www\\.tudogostoso\\.com\\.br/receita/\\d+-[a-z0-9-]+\\.html$"
-      }
+      "url": "https://www.tudogostoso.com.br/receita/23-bolo-de-cenoura.html"
     },
     {
       "id": "panelinha",
       "country": "br",
       "name": "Panelinha",
-      "url": "https://panelinha.com.br/receita/panqueca-de-carne-com-molho-branco",
-      "note": "Recipe in parts (dough, filling, assembly)"
+      "url": "https://panelinha.com.br/receita/panqueca-de-carne-com-molho-branco"
     },
     {
       "id": "receitasnestle",
@@ -229,25 +186,19 @@
       "id": "teleculinaria",
       "country": "pt",
       "name": "Teleculinária",
-      "discover": {
-        "from": "https://teleculinaria.pt/todas-as-receitas/",
-        "match": "^https://(www\\.)?teleculinaria\\.pt/[a-z0-9-]+/(([a-z0-9-]+)/)?$"
-      }
+      "url": "https://teleculinaria.pt/receitas/bacalhau-cozido-com-todos-2/"
     },
     {
       "id": "kiwilimon",
       "country": "mx",
       "name": "Kiwilimón",
-      "discover": {
-        "from": "https://www.kiwilimon.com/",
-        "match": "^https://www\\.kiwilimon\\.com/receta/.+"
-      }
+      "url": "https://www.kiwilimon.com/receta/ponche-de-huevo"
     },
     {
       "id": "cocinadelirante",
       "country": "mx",
       "name": "Cocina Delirante",
-      "url": "https://www.cocinadelirante.com/receta/carne/receta-de-pollo-en-piezas-al-horno-con-limon-y-hierbas"
+      "url": "https://www.cocinadelirante.com/recetas/receta-de-pollo-al-horno-con-hierbas-y-limon-super-facil"
     },
     {
       "id": "recipetineats",
@@ -259,19 +210,13 @@
       "id": "womensweeklyfood",
       "country": "au",
       "name": "Women's Weekly Food",
-      "discover": {
-        "from": "https://www.womensweeklyfood.com.au/",
-        "match": "^https://www\\.womensweeklyfood\\.com\\.au/recipe/.+"
-      }
+      "url": "https://www.womensweeklyfood.com.au/recipe/christmas/easy-shortbread/"
     },
     {
       "id": "cookpad",
       "country": "jp",
       "name": "Cookpad",
-      "discover": {
-        "from": "https://cookpad.com/jp/search/%E3%82%AB%E3%83%AC%E3%83%BC",
-        "match": "^https://cookpad\\.com/jp/recipes/\\d+"
-      }
+      "url": "https://cookpad.com/jp/recipes/26939301"
     },
     {
       "id": "delishkitchen",
@@ -283,10 +228,7 @@
       "id": "hebbarskitchen",
       "country": "in",
       "name": "Hebbar's Kitchen",
-      "discover": {
-        "from": "https://hebbarskitchen.com/",
-        "match": "^https://hebbarskitchen\\.com/[a-z0-9-]+-recipe[a-z0-9-]*/$"
-      }
+      "url": "https://hebbarskitchen.com/mango-shrikhand-recipe-amrakhand-recipe/"
     },
     {
       "id": "archanaskitchen",
@@ -294,6 +236,5 @@
       "name": "Archana's Kitchen",
       "url": "https://www.archanaskitchen.com/recipe/butter-chicken-recipe-classic-indian-chicken-gravy"
     }
-  ],
-  "_blocked": "Left out because they refuse automated visits (HTTP 403 or a bot-check page): www.budgetbytes.com, www.deliciousmagazine.co.uk, www.fattoincasadabenedetta.it, www.cuisineaz.com, anamariabraga.globo.com, www.taste.com.au. www.recetasderechupete.com was dropped because its homepage showed no links to its own recipes. cybercook.com.br now redirects to a supermarket."
+  ]
 }

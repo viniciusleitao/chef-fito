@@ -1,20 +1,9 @@
-# Saves copies of the real recipe pages for the offline tests.
-#
-# - Run by hand (Actions > capture > Run workflow): pushes the copies to a
-#   new branch, capture/<run number>, ready for review and a PR.
-# - On a push to any branch but main that changes the site list or the
-#   capture tool: saves copies of sites that have none yet and commits them
-#   to that same branch. Commits made with GITHUB_TOKEN start no new runs.
+# Saves copies of real recipe pages for the offline tests and commits them
+# to the branch you run it on. Run it by hand (Actions > capture > Run
+# workflow) after adding a site to tests/sites.json, or to refresh one.
 name: capture
 
 on:
-  push:
-    branches-ignore: [main]
-    paths:
-      - tests/sites.json
-      - tests/sites.mjs
-      - tests/tools/capture*.mjs
-      - .github/workflows/capture.yml
   workflow_dispatch:
     inputs:
       sites:
@@ -29,10 +18,6 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: capture-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   capture:
     runs-on: ubuntu-latest
@@ -46,31 +31,17 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Capture
-        continue-on-error: true
         env:
           SITES: ${{ inputs.sites }}
           FORCE: ${{ inputs.force && '--force' || '' }}
-        run: |
-          # shellcheck disable=SC2086
-          npm run capture -- $FORCE $SITES | tee capture.log
-      - name: Summary
+        # shellcheck disable=SC2086
+        run: npm run capture -- $FORCE $SITES | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Commit the saved pages
         if: always()
         run: |
-          { echo '```'; cat capture.log 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - name: Commit the saved pages
-        run: |
-          if [ -z "$(git status --porcelain tests/fixtures/sites)" ]; then
-            echo "Nothing new was saved." >> "$GITHUB_STEP_SUMMARY"; exit 0
-          fi
+          if [ -z "$(git status --porcelain tests/fixtures/sites)" ]; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          if [ "${{ github.event_name }}" = "push" ]; then
-            branch="${{ github.ref_name }}"
-          else
-            branch="capture/${{ github.run_number }}"
-            git checkout -b "$branch"
-          fi
           git add tests/fixtures/sites
           git commit -m "Save recipe pages (capture run ${{ github.run_number }})"
-          git push origin "HEAD:$branch"
-          echo "Pushed to **$branch**. Review the .json files before merging." >> "$GITHUB_STEP_SUMMARY"
+          git push origin "HEAD:${{ github.ref_name }}"
