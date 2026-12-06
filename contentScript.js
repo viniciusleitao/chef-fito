@@ -1002,16 +1002,11 @@
         h(
           "div",
           { class: "cf-brand-text" },
-          h(
-            "span",
-            { class: "cf-app-name" },
-            h("span", { class: "cf-app-name-chef", text: "Chef Fito" }),
-            h("span", { class: "cf-app-name-verb", text: " is cooking" })
-          ),
+          h("span", { class: "cf-app-name", text: "Chef Fito" }),
           h(
             "span",
             { class: "cf-source" },
-            h("span", { class: "cf-source-verb", text: "a recipe from " }),
+            "is cooking a recipe from ",
             h("span", { class: "cf-source-site", text: location.hostname.replace(/^www\./, "") })
           )
         )
@@ -1425,20 +1420,18 @@
 
     .cf-app-name {
       font-size: 15px;
+      font-weight: 500;
       white-space: nowrap;
     }
 
-    .cf-app-name-chef { color: var(--cf-ink); font-weight: 500; }
-    .cf-app-name-verb { color: var(--cf-muted); }
-
     .cf-source {
       font-size: 13px;
+      color: var(--cf-muted);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .cf-source-verb { color: var(--cf-muted); }
     .cf-source-site { font-weight: 500; }
 
     .cf-tools {
