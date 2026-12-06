@@ -20,7 +20,7 @@ Best results on sites that use standard recipe markup (Schema.org `Recipe` or `i
 
 1. Clone or download this repo:
    ```bash
-   git clone https://github.com/viniciusleitao/chefs-mode.git chef-fito
+   git clone https://github.com/viniciusleitao/chef-fito.git
    ```
 2. Open Chrome and go to `chrome://extensions`.
 3. Turn on **Developer mode** (top right).
