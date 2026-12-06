@@ -1,4 +1,4 @@
-# Chef's Mode
+# Chef Fito
 
 A Chrome extension that turns cluttered recipe pages into a clean, readable cooking view. One click and you get just the recipe: title, servings, times, image, ingredients (with checkboxes), and method—no ads, no life stories, no endless scrolling.
 
@@ -6,7 +6,7 @@ Works on recipe sites in multiple languages (English, Portuguese, Spanish) and f
 
 ## What it does
 
-Recipe sites are full of filler. Chef's Mode:
+Recipe sites are full of filler. Chef Fito:
 
 - **Reads the recipe** from the page using Schema.org data when available, or by finding common patterns (ingredients list, instructions, main image).
 - **Opens a full-screen overlay** with a warm cream background, tomato-red text and large type so you can read from a distance while cooking.
@@ -20,24 +20,24 @@ Best results on sites that use standard recipe markup (Schema.org `Recipe` or `i
 
 1. Clone or download this repo:
    ```bash
-   git clone https://github.com/viniciusleitao/chefs-mode.git
+   git clone https://github.com/viniciusleitao/chef-fito.git
    ```
 2. Open Chrome and go to `chrome://extensions`.
 3. Turn on **Developer mode** (top right).
-4. Click **Load unpacked** and select the `chefs-mode` folder.
-5. The Chef's Mode icon appears in your toolbar.
+4. Click **Load unpacked** and select the `chef-fito` folder.
+5. The Chef Fito icon appears in your toolbar.
 
 ## How to use
 
 1. Open any recipe page in Chrome.
-2. Click the **Chef's Mode** icon in the toolbar, or press **Alt+Shift+C** (change it at `chrome://extensions/shortcuts`).
+2. Click the **Chef Fito** icon in the toolbar, or press **Alt+Shift+C** (change it at `chrome://extensions/shortcuts`).
 3. The page dims and the recipe overlay appears with title, meta (serves, prep/cook/total time), image, ingredients, and method.
 4. To close: click the **×** in the top-right, press **Esc**, or click the extension icon / shortcut again.
 
 ## Project structure
 
 ```
-chefs-mode/
+chef-fito/
 ├── manifest.json       # Chrome extension manifest (Manifest V3)
 ├── background.js       # Toolbar click / shortcut: injects the content script
 ├── contentScript.js    # Recipe extraction + overlay UI and styles
@@ -60,7 +60,7 @@ npm run save-pages                # save copies of pages that have none (needs i
 
 GitHub runs `npm test` on every push and pull request. To block merging when it fails, turn on branch protection for `main` (Settings → Branches) and make the **test** check required.
 
-- **`tests/recipe-urls.txt`**: the recipe pages Chef's Mode must handle, one URL per line, grouped by country (US, UK, FR, ES, IT, DE, BR, PT, MX, AU, JP, IN). Each page must give a title, at least two ingredients and at least one step.
+- **`tests/recipe-urls.txt`**: the recipe pages Chef Fito must handle, one URL per line, grouped by country (US, UK, FR, ES, IT, DE, BR, PT, MX, AU, JP, IN). Each page must give a title, at least two ingredients and at least one step.
 - **`tests/pages/`**: a saved copy of each of those pages (scripts, styles and media removed), so the same check runs offline. Copies don't update themselves: `npm run save-pages -- --all` saves every page again, `npm run save-pages -- marmiton` only the URLs containing "marmiton".
 - **`tests/overlay.spec.mjs`**: opening and closing (click, Esc, ×), ticking ingredients and steps, progress kept on reopen, text size remembered, focus kept in the overlay.
 - **`tests/extension.spec.mjs`**: the real extension loads in Chromium, the manifest points at real files, and permissions stay minimal.

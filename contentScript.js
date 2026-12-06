@@ -1,16 +1,16 @@
-// Chef's Mode content script.
+// Chef Fito content script.
 //
 // Injected on demand by background.js each time the toolbar button (or the
 // keyboard shortcut) is used, and toggles the overlay. Each injection takes
 // over from the previous one (keeping ticked items), so a reloaded or updated
 // extension always runs its latest code without refreshing the page.
 (() => {
-  const ROOT_TAG = "chefs-mode-root";
+  const ROOT_TAG = "chef-fito-root";
   const MIN_SCALE = 0.8;
   const MAX_SCALE = 1.8;
   const SCALE_STEP = 0.1;
 
-  const existing = window.__chefsMode;
+  const existing = window.__chefFito;
   const wasOpen = !!document.querySelector(ROOT_TAG);
   let carried = null;
   if (existing) {
@@ -737,7 +737,7 @@
 
   function applyScale(scale, persist = true) {
     state.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round(scale * 10) / 10));
-    if (state.root) state.root.style.setProperty("--cm-scale", String(state.scale));
+    if (state.root) state.root.style.setProperty("--cf-scale", String(state.scale));
     if (state.shadow) {
       state.shadow.querySelector("[data-action='smaller']").disabled = state.scale <= MIN_SCALE;
       state.shadow.querySelector("[data-action='larger']").disabled = state.scale >= MAX_SCALE;
@@ -851,7 +851,7 @@
   ];
 
   function chefSprite(className) {
-    return pixelArt(16, 16, CHEF_SPRITE, `cm-sprite ${className || ""}`.trim());
+    return pixelArt(16, 16, CHEF_SPRITE, `cf-sprite ${className || ""}`.trim());
   }
 
   function toggle() {
@@ -862,15 +862,15 @@
   // Inter ships with the extension (fonts/). It is registered on the page's
   // font set (fonts declared inside a shadow root are ignored) under its own
   // family name, and loaded from bytes so page CSP rules can't block it.
-  const FONT_FAMILY = "Chefs Mode Inter";
+  const FONT_FAMILY = "Chef Fito Inter";
   const FONT_FILES = [
     ["400", "fonts/inter-latin-400-normal.woff2"],
     ["500", "fonts/inter-latin-500-normal.woff2"]
   ];
 
   function loadFonts() {
-    if (window.__chefsModeFontsLoaded || !document.fonts) return;
-    window.__chefsModeFontsLoaded = true;
+    if (window.__chefFitoFontsLoaded || !document.fonts) return;
+    window.__chefFitoFontsLoaded = true;
     FONT_FILES.forEach(async ([weight, path]) => {
       try {
         const res = await fetch(chrome.runtime.getURL(path));
@@ -903,8 +903,8 @@
     const root = document.createElement(ROOT_TAG);
     root.setAttribute("role", "dialog");
     root.setAttribute("aria-modal", "true");
-    root.setAttribute("aria-label", "Chef's Mode");
-    root.style.setProperty("--cm-scale", String(state.scale));
+    root.setAttribute("aria-label", "Chef Fito");
+    root.style.setProperty("--cf-scale", String(state.scale));
 
     const shadow = root.attachShadow({ mode: "open" });
     shadow.append(h("style", { text: STYLES }), render(state.recipe));
@@ -927,7 +927,7 @@
 
     // Focus the panel itself: keyboard scrolling works straight away and no
     // focus ring appears on a button nobody pressed.
-    shadow.querySelector(".cm-shell").focus({ preventScroll: true });
+    shadow.querySelector(".cf-shell").focus({ preventScroll: true });
     loadPrefs();
   }
 
@@ -994,30 +994,30 @@
 
     const toolbar = h(
       "div",
-      { class: "cm-toolbar" },
+      { class: "cf-toolbar" },
       h(
         "div",
-        { class: "cm-brand" },
+        { class: "cf-brand" },
         chefSprite(),
         h(
           "div",
-          { class: "cm-brand-text" },
-          h("span", { class: "cm-app-name", text: "Chef's Mode" }),
+          { class: "cf-brand-text" },
+          h("span", { class: "cf-app-name", text: "Chef Fito" }),
           h(
             "span",
-            { class: "cm-source" },
-            h("span", { class: "cm-source-verb", text: "cooking from " }),
-            h("span", { class: "cm-source-site", text: location.hostname.replace(/^www\./, "") })
+            { class: "cf-source" },
+            h("span", { class: "cf-source-verb", text: "cooking from " }),
+            h("span", { class: "cf-source-site", text: location.hostname.replace(/^www\./, "") })
           )
         )
       ),
       h(
         "div",
-        { class: "cm-tools" },
+        { class: "cf-tools" },
         h(
           "button",
           {
-            class: "cm-tool cm-size",
+            class: "cf-tool cf-size",
             "data-action": "smaller",
             "aria-label": "Smaller text",
             title: "Smaller text",
@@ -1028,7 +1028,7 @@
         h(
           "button",
           {
-            class: "cm-tool cm-size",
+            class: "cf-tool cf-size",
             "data-action": "larger",
             "aria-label": "Larger text",
             title: "Larger text",
@@ -1039,8 +1039,8 @@
         h(
           "button",
           {
-            class: "cm-tool cm-close",
-            "aria-label": "Close Chef's Mode",
+            class: "cf-tool cf-close",
+            "aria-label": "Close Chef Fito",
             title: "Close (Esc)",
             onclick: close
           },
@@ -1053,7 +1053,7 @@
     if (recipe.image) {
       hero = h(
         "div",
-        { class: "cm-hero" },
+        { class: "cf-hero" },
         h("img", {
           src: recipe.image,
           alt: "",
@@ -1067,15 +1067,15 @@
     // method stay on the first screen.
     const header = h(
       "header",
-      { class: hero ? "cm-header has-hero" : "cm-header" },
+      { class: hero ? "cf-header has-hero" : "cf-header" },
       hero,
-      h("h1", { class: "cm-title", id: "cm-title", text: recipe.title || "Recipe" }),
+      h("h1", { class: "cf-title", id: "cf-title", text: recipe.title || "Recipe" }),
       metaItems.length
         ? h(
             "dl",
-            { class: "cm-meta" },
+            { class: "cf-meta" },
             metaItems.map(([label, value]) =>
-              h("div", { class: "cm-meta-item" }, h("dt", { text: label }), h("dd", { text: value }))
+              h("div", { class: "cf-meta-item" }, h("dt", { text: label }), h("dd", { text: value }))
             )
           )
         : null
@@ -1085,12 +1085,12 @@
     if (!hasIngredients && !hasSteps) {
       main = h(
         "div",
-        { class: "cm-nothing" },
-        chefSprite("cm-sprite-large"),
+        { class: "cf-nothing" },
+        chefSprite("cf-sprite-large"),
         h("p", { text: "Couldn't find a recipe on this page." }),
         h("p", {
-          class: "cm-muted",
-          text: "Chef's Mode works best on recipe pages that use standard recipe markup. Try opening the recipe itself rather than a list or search page."
+          class: "cf-muted",
+          text: "Chef Fito works best on recipe pages that use standard recipe markup. Try opening the recipe itself rather than a list or search page."
         })
       );
     } else {
@@ -1099,7 +1099,7 @@
         ? renderSubRecipes(subRecipes)
         : h(
             "main",
-            { class: "cm-main" },
+            { class: "cf-main" },
             renderIngredients(recipe.ingredientGroups, 0),
             renderSteps(recipe.stepGroups, 0)
           );
@@ -1109,17 +1109,17 @@
     const finish = hasSteps
       ? h(
           "div",
-          { class: "cm-finish", hidden: true, role: "status" },
-          chefSprite("cm-sprite-large"),
+          { class: "cf-finish", hidden: true, role: "status" },
+          chefSprite("cf-sprite-large"),
           h("p", { text: "All done. Enjoy!" })
         )
       : null;
 
     return h(
       "div",
-      { class: "cm-shell", tabindex: "-1" },
+      { class: "cf-shell", tabindex: "-1" },
       toolbar,
-      h("div", { class: "cm-card" }, header, main, finish)
+      h("div", { class: "cf-card" }, header, main, finish)
     );
   }
 
@@ -1158,14 +1158,14 @@
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const jump = h(
       "nav",
-      { class: "cm-jump", "aria-label": "Jump to" },
+      { class: "cf-jump", "aria-label": "Jump to" },
       subs.map((sub, i) =>
         h("button", {
-          class: "cm-jump-link",
+          class: "cf-jump-link",
           text: sub.name,
           onclick: () =>
             state.shadow
-              .getElementById(`cm-sub-${i}`)
+              .getElementById(`cf-sub-${i}`)
               .scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" })
         })
       )
@@ -1173,16 +1173,16 @@
 
     return h(
       "main",
-      { class: "cm-subrecipes" },
+      { class: "cf-subrecipes" },
       jump,
       subs.map((sub, i) =>
         h(
           "section",
-          { class: "cm-subrecipe", id: `cm-sub-${i}`, "aria-labelledby": `cm-sub-${i}-title` },
-          h("h2", { class: "cm-subrecipe-title", id: `cm-sub-${i}-title`, text: sub.name }),
+          { class: "cf-subrecipe", id: `cf-sub-${i}`, "aria-labelledby": `cf-sub-${i}-title` },
+          h("h2", { class: "cf-subrecipe-title", id: `cf-sub-${i}-title`, text: sub.name }),
           h(
             "div",
-            { class: sub.ingredients && sub.steps ? "cm-main" : "cm-main is-single" },
+            { class: sub.ingredients && sub.steps ? "cf-main" : "cf-main is-single" },
             sub.ingredients
               ? renderIngredients([{ name: null, items: sub.ingredients.list }], sub.ingredients.start)
               : null,
@@ -1195,7 +1195,7 @@
 
   function progressBadge(kind, start, count) {
     return h("span", {
-      class: "cm-progress",
+      class: "cf-progress",
       "data-progress": kind,
       "data-start": String(start),
       "data-count": String(count)
@@ -1204,15 +1204,15 @@
 
   function renderIngredients(groups, startIndex) {
     const total = groups.reduce((n, g) => n + g.items.length, 0);
-    const headingId = `cm-ing-${startIndex}`;
+    const headingId = `cf-ing-${startIndex}`;
     const section = h(
       "section",
-      { class: "cm-ingredients", "aria-labelledby": headingId },
+      { class: "cf-ingredients", "aria-labelledby": headingId },
       h("h2", { id: headingId }, "Ingredients", progressBadge("ingredients", startIndex, total))
     );
 
     if (!groups.length) {
-      section.append(h("p", { class: "cm-empty", text: "No ingredients detected." }));
+      section.append(h("p", { class: "cf-empty", text: "No ingredients detected." }));
       return section;
     }
 
@@ -1237,7 +1237,7 @@
           { class: checked ? "is-done" : null },
           h(
             "label",
-            { class: "cm-ingredient" },
+            { class: "cf-ingredient" },
             h("input", {
               type: "checkbox",
               checked,
@@ -1248,8 +1248,8 @@
                 updateProgress();
               }
             }),
-            h("span", { class: "cm-check", "aria-hidden": "true" }, pixelGlyph(PIXEL_CHECK)),
-            h("span", { class: "cm-ingredient-text", text })
+            h("span", { class: "cf-check", "aria-hidden": "true" }, pixelGlyph(PIXEL_CHECK)),
+            h("span", { class: "cf-ingredient-text", text })
           )
         );
       })
@@ -1258,15 +1258,15 @@
 
   function renderSteps(groups, startIndex) {
     const total = groups.reduce((n, g) => n + g.steps.length, 0);
-    const headingId = `cm-steps-${startIndex}`;
+    const headingId = `cf-steps-${startIndex}`;
     const section = h(
       "section",
-      { class: "cm-steps", "aria-labelledby": headingId },
+      { class: "cf-steps", "aria-labelledby": headingId },
       h("h2", { id: headingId }, "Method", progressBadge("steps", startIndex, total))
     );
 
     if (!groups.length) {
-      section.append(h("p", { class: "cm-empty", text: "No steps detected." }));
+      section.append(h("p", { class: "cf-empty", text: "No steps detected." }));
       return section;
     }
 
@@ -1324,7 +1324,7 @@
 
     // In each method list, highlight the first step that isn't done yet
     // (once you've started on it).
-    state.shadow.querySelectorAll(".cm-steps").forEach((section) => {
+    state.shadow.querySelectorAll(".cf-steps").forEach((section) => {
       const items = Array.from(section.querySelectorAll("li[data-index]"));
       const started = items.some((li) => state.doneSteps.has(Number(li.dataset.index)));
       let currentSet = false;
@@ -1335,9 +1335,9 @@
       }
     });
 
-    const finish = state.shadow.querySelector(".cm-finish");
+    const finish = state.shadow.querySelector(".cf-finish");
     if (finish) {
-      const steps = Array.from(state.shadow.querySelectorAll(".cm-steps li[data-index]"));
+      const steps = Array.from(state.shadow.querySelectorAll(".cf-steps li[data-index]"));
       finish.hidden = !steps.every((li) => state.doneSteps.has(Number(li.dataset.index)));
     }
   }
@@ -1353,32 +1353,32 @@
       inset: 0 !important;
       z-index: 2147483647 !important;
       display: block !important;
-      --cm-scale: 1;
+      --cf-scale: 1;
       /* Warm cream background, tomato-red text */
-      --cm-bg: #fbf1ea;
-      --cm-fg: #c23a1c;
+      --cf-bg: #fbf1ea;
+      --cf-fg: #c23a1c;
       /* Faded red means "done" (ticked ingredients, finished steps). Labels
          use full red, which is the lightest red that stays readable. */
-      --cm-muted: rgba(194, 58, 28, 0.7);
-      --cm-faint: rgba(194, 58, 28, 0.22);
-      --cm-tint: rgba(194, 58, 28, 0.06);
-      --cm-accent: #c23a1c;
+      --cf-muted: rgba(194, 58, 28, 0.7);
+      --cf-faint: rgba(194, 58, 28, 0.22);
+      --cf-tint: rgba(194, 58, 28, 0.06);
+      --cf-accent: #c23a1c;
       /* Dark brown from the chef sprite's outline, for the text you read
          while cooking: times, ingredients and steps. */
-      --cm-ink: #3d1209;
-      --cm-font: "Chefs Mode Inter", "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --cf-ink: #3d1209;
+      --cf-font: "Chef Fito Inter", "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
 
-    .cm-shell {
+    .cf-shell {
       position: absolute;
       inset: 0;
       overflow-y: auto;
       overscroll-behavior: contain;
-      background: var(--cm-bg);
-      color: var(--cm-fg);
-      font-family: var(--cm-font);
+      background: var(--cf-bg);
+      color: var(--cf-fg);
+      font-family: var(--cf-font);
       font-size: 16px;
       line-height: 1.4;
       outline: none;
@@ -1386,7 +1386,7 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    .cm-toolbar {
+    .cf-toolbar {
       position: sticky;
       top: 0;
       z-index: 1;
@@ -1397,10 +1397,10 @@
       padding: 12px 24px;
       background: rgba(251, 241, 234, 0.92);
       backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--cm-faint);
+      border-bottom: 1px solid var(--cf-faint);
     }
 
-    .cm-brand {
+    .cf-brand {
       display: flex;
       align-items: center;
       gap: 12px;
@@ -1408,24 +1408,24 @@
     }
 
     /* Pixel art: sizes are whole multiples of the 16px sprite grid. */
-    .cm-sprite { display: block; flex-shrink: 0; width: 32px; height: 32px; }
-    .cm-sprite-large { width: 64px; height: 64px; }
+    .cf-sprite { display: block; flex-shrink: 0; width: 32px; height: 32px; }
+    .cf-sprite-large { width: 64px; height: 64px; }
 
-    .cm-brand-text {
+    .cf-brand-text {
       display: flex;
       flex-direction: column;
       min-width: 0;
       line-height: 1.2;
     }
 
-    .cm-app-name {
+    .cf-app-name {
       font-size: 15px;
       font-weight: 500;
       text-transform: lowercase;
       white-space: nowrap;
     }
 
-    .cm-source {
+    .cf-source {
       font-size: 13px;
       text-transform: lowercase;
       overflow: hidden;
@@ -1433,20 +1433,20 @@
       white-space: nowrap;
     }
 
-    .cm-source-verb { color: var(--cm-muted); }
-    .cm-source-site { font-weight: 500; }
+    .cf-source-verb { color: var(--cf-muted); }
+    .cf-source-site { font-weight: 500; }
 
-    .cm-tools {
+    .cf-tools {
       display: flex;
       align-items: center;
       gap: 4px;
       flex-shrink: 0;
     }
 
-    .cm-tool {
+    .cf-tool {
       font: inherit;
       font-size: 14px;
-      color: var(--cm-fg);
+      color: var(--cf-fg);
       background: transparent;
       border: 1px solid transparent;
       border-radius: 0;
@@ -1455,16 +1455,16 @@
       padding: 0 8px;
       cursor: pointer;
     }
-    .cm-tool { display: inline-grid; place-items: center; }
-    .cm-size svg { width: 18px; height: 14px; }
-    .cm-tool:hover:not([disabled]) { background: var(--cm-faint); }
-    .cm-tool[disabled] { opacity: 0.35; cursor: default; }
-    .cm-close svg { width: 14px; height: 14px; }
+    .cf-tool { display: inline-grid; place-items: center; }
+    .cf-size svg { width: 18px; height: 14px; }
+    .cf-tool:hover:not([disabled]) { background: var(--cf-faint); }
+    .cf-tool[disabled] { opacity: 0.35; cursor: default; }
+    .cf-close svg { width: 14px; height: 14px; }
 
     :focus { outline: none; }
-    :focus-visible { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
+    :focus-visible { outline: 2px solid var(--cf-accent); outline-offset: 2px; }
 
-    .cm-card {
+    .cf-card {
       width: 100%;
       max-width: 1200px;
       margin: 0 auto;
@@ -1474,7 +1474,7 @@
       gap: 48px;
     }
 
-    .cm-header {
+    .cf-header {
       display: flex;
       flex-direction: column;
       gap: 24px;
@@ -1485,32 +1485,32 @@
        makes the text taller, those rows collapse and the photo stays level
        with the top of the title instead of drifting down the page. At equal
        heights both rules give the same layout, so nothing jumps. */
-    .cm-header.has-hero {
+    .cf-header.has-hero {
       display: grid;
       grid-template-columns: minmax(0, 1fr) clamp(180px, 24vw, 300px);
       grid-template-rows: 1fr auto auto 1fr;
       column-gap: 48px;
       row-gap: 0;
     }
-    .cm-header.has-hero .cm-hero { grid-column: 2; grid-row: 1 / -1; align-self: start; }
-    .cm-header.has-hero .cm-title { grid-column: 1; grid-row: 2; }
-    .cm-header.has-hero .cm-meta { grid-column: 1; grid-row: 3; margin-top: 24px; }
+    .cf-header.has-hero .cf-hero { grid-column: 2; grid-row: 1 / -1; align-self: start; }
+    .cf-header.has-hero .cf-title { grid-column: 1; grid-row: 2; }
+    .cf-header.has-hero .cf-meta { grid-column: 1; grid-row: 3; margin-top: 24px; }
 
-    .cm-hero {
+    .cf-hero {
       overflow: hidden;
-      background: var(--cm-tint);
+      background: var(--cf-tint);
       aspect-ratio: 4 / 3;
     }
-    .cm-hero img {
+    .cf-hero img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
     }
 
-    .cm-title {
+    .cf-title {
       margin: 0;
-      font-size: calc(clamp(40px, 5.6vw, 76px) * var(--cm-scale));
+      font-size: calc(clamp(40px, 5.6vw, 76px) * var(--cf-scale));
       font-weight: 400;
       line-height: 0.98;
       letter-spacing: -0.04em;
@@ -1522,18 +1522,18 @@
       hyphens: auto;
     }
 
-    .cm-meta {
+    .cf-meta {
       display: flex;
       flex-wrap: wrap;
       gap: 16px 48px;
       margin: 0;
       text-transform: lowercase;
     }
-    .cm-meta-item { display: flex; flex-direction: column; gap: 2px; }
-    .cm-meta dt { font-size: 15px; }
-    .cm-meta dd { margin: 0; font-size: calc(16px * var(--cm-scale)); color: var(--cm-ink); }
+    .cf-meta-item { display: flex; flex-direction: column; gap: 2px; }
+    .cf-meta dt { font-size: 15px; }
+    .cf-meta dd { margin: 0; font-size: calc(16px * var(--cf-scale)); color: var(--cf-ink); }
 
-    .cm-main {
+    .cf-main {
       display: grid;
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
       gap: 80px;
@@ -1547,143 +1547,143 @@
       gap: 12px;
       margin: 0 0 16px;
       padding-bottom: 12px;
-      border-bottom: 1px solid var(--cm-faint);
-      font-size: calc(20px * var(--cm-scale));
+      border-bottom: 1px solid var(--cf-faint);
+      font-size: calc(20px * var(--cf-scale));
       font-weight: 500;
       text-transform: lowercase;
-      color: var(--cm-fg);
+      color: var(--cf-fg);
     }
 
     h3 {
       margin: 32px 0 8px;
-      font-size: calc(16px * var(--cm-scale));
+      font-size: calc(16px * var(--cf-scale));
       font-weight: 500;
       text-transform: lowercase;
-      color: var(--cm-accent);
+      color: var(--cf-accent);
     }
 
-    .cm-progress { font-size: 15px; font-weight: 400; font-variant-numeric: tabular-nums; }
+    .cf-progress { font-size: 15px; font-weight: 400; font-variant-numeric: tabular-nums; }
 
-    .cm-main.is-single { grid-template-columns: minmax(0, 1fr); }
+    .cf-main.is-single { grid-template-columns: minmax(0, 1fr); }
 
-    .cm-subrecipes {
+    .cf-subrecipes {
       display: flex;
       flex-direction: column;
       gap: 72px;
     }
 
-    .cm-jump {
+    .cf-jump {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       margin-bottom: -32px;
     }
-    .cm-jump-link {
+    .cf-jump-link {
       font: inherit;
       font-size: 15px;
       text-transform: lowercase;
-      color: var(--cm-fg);
+      color: var(--cf-fg);
       background: transparent;
-      border: 1px solid var(--cm-faint);
+      border: 1px solid var(--cf-faint);
       border-radius: 0;
       padding: 8px 14px;
       cursor: pointer;
     }
-    .cm-jump-link:hover { background: var(--cm-faint); }
+    .cf-jump-link:hover { background: var(--cf-faint); }
 
-    .cm-subrecipe {
+    .cf-subrecipe {
       /* Leave room for the sticky toolbar when jumping to a section. */
       scroll-margin-top: 80px;
       padding-top: 32px;
-      border-top: 1px solid var(--cm-faint);
+      border-top: 1px solid var(--cf-faint);
     }
 
-    h2.cm-subrecipe-title {
+    h2.cf-subrecipe-title {
       display: block;
       margin: 0 0 28px;
       padding: 0;
       border: 0;
-      font-size: calc(32px * var(--cm-scale));
+      font-size: calc(32px * var(--cf-scale));
       font-weight: 400;
       letter-spacing: -0.03em;
       text-transform: lowercase;
-      color: var(--cm-accent);
+      color: var(--cf-accent);
     }
 
     ul, ol {
       list-style: none;
       margin: 0;
       padding: 0;
-      font-size: calc(19px * var(--cm-scale));
+      font-size: calc(19px * var(--cf-scale));
       line-height: 1.4;
     }
 
-    .cm-ingredients li { padding: 10px 0; }
+    .cf-ingredients li { padding: 10px 0; }
 
-    .cm-ingredient {
+    .cf-ingredient {
       display: flex;
       align-items: flex-start;
       gap: 14px;
       cursor: pointer;
       position: relative;
     }
-    .cm-ingredient input {
+    .cf-ingredient input {
       position: absolute;
       opacity: 0;
       width: 1px;
       height: 1px;
       margin: 0;
     }
-    .cm-check {
+    .cf-check {
       flex-shrink: 0;
       width: 1.3em;
       height: 1.3em;
       /* Top of the line box: centres the box on the text's capitals. */
       margin-top: 0;
-      border: 2px solid var(--cm-fg);
+      border: 2px solid var(--cf-fg);
       border-radius: 0;
       display: grid;
       place-items: center;
       transition: background 0.12s ease, border-color 0.12s ease;
     }
     /* Fixed at 2px per pixel so the glyph stays crisp at every text size. */
-    .cm-check svg {
+    .cf-check svg {
       width: 14px;
       height: 10px;
-      color: var(--cm-bg);
+      color: var(--cf-bg);
       opacity: 0;
     }
-    .cm-ingredient input:checked + .cm-check { background: var(--cm-fg); border-color: var(--cm-fg); }
-    .cm-ingredient input:checked + .cm-check svg { opacity: 1; }
-    .cm-ingredient input:focus-visible + .cm-check { outline: 2px solid var(--cm-accent); outline-offset: 2px; }
+    .cf-ingredient input:checked + .cf-check { background: var(--cf-fg); border-color: var(--cf-fg); }
+    .cf-ingredient input:checked + .cf-check svg { opacity: 1; }
+    .cf-ingredient input:focus-visible + .cf-check { outline: 2px solid var(--cf-accent); outline-offset: 2px; }
 
-    .cm-ingredient-text { color: var(--cm-ink); }
+    .cf-ingredient-text { color: var(--cf-ink); }
 
     /* Used-up ingredients are struck through; finished steps just fade, so
        long steps don't turn into a block of crossed-out lines. */
-    .cm-steps li.is-done { color: var(--cm-muted); }
-    .is-done .cm-ingredient-text {
-      color: var(--cm-muted);
+    .cf-steps li.is-done { color: var(--cf-muted); }
+    .is-done .cf-ingredient-text {
+      color: var(--cf-muted);
       text-decoration: line-through;
       text-decoration-thickness: 1px;
       text-decoration-color: rgba(194, 58, 28, 0.5);
     }
 
-    .cm-steps { counter-reset: cm-step; }
-    .cm-steps li {
-      counter-increment: cm-step;
+    .cf-steps { counter-reset: cf-step; }
+    .cf-steps li {
+      counter-increment: cf-step;
       position: relative;
       padding: 18px 12px 18px 3em;
       margin: 0 -12px;
       border-radius: 0;
       cursor: pointer;
-      color: var(--cm-ink);
+      color: var(--cf-ink);
       transition: background 0.12s ease, color 0.12s ease;
     }
-    .cm-steps li + li { border-top: 1px solid var(--cm-faint); }
-    .cm-steps li:hover { background: var(--cm-tint); }
-    .cm-steps li::before {
-      content: counter(cm-step) ".";
+    .cf-steps li + li { border-top: 1px solid var(--cf-faint); }
+    .cf-steps li:hover { background: var(--cf-tint); }
+    .cf-steps li::before {
+      content: counter(cf-step) ".";
       position: absolute;
       left: 12px;
       top: 18px;
@@ -1692,54 +1692,54 @@
       font-weight: 400;
       font-variant-numeric: tabular-nums;
     }
-    .cm-steps li.is-current {
+    .cf-steps li.is-current {
       background: rgba(194, 58, 28, 0.08);
-      box-shadow: inset 4px 0 0 var(--cm-accent);
+      box-shadow: inset 4px 0 0 var(--cf-accent);
     }
     /* Step numbers stay red; finished ones fade with their step. */
-    .cm-steps li:not(.is-done)::before { color: var(--cm-accent); }
+    .cf-steps li:not(.is-done)::before { color: var(--cf-accent); }
 
-    .cm-hint, .cm-empty, .cm-muted {
+    .cf-hint, .cf-empty, .cf-muted {
       font-size: 15px;
       margin: 0 0 8px;
     }
 
-    .cm-nothing {
-      font-size: calc(18px * var(--cm-scale));
+    .cf-nothing {
+      font-size: calc(18px * var(--cf-scale));
       line-height: 1.5;
       max-width: 40em;
     }
-    .cm-nothing p { margin: 0 0 12px; }
-    .cm-nothing .cm-sprite { margin-bottom: 24px; }
+    .cf-nothing p { margin: 0 0 12px; }
+    .cf-nothing .cf-sprite { margin-bottom: 24px; }
 
-    .cm-finish {
+    .cf-finish {
       display: flex;
       align-items: center;
       gap: 20px;
       padding-top: 32px;
-      border-top: 1px solid var(--cm-faint);
-      font-size: calc(24px * var(--cm-scale));
+      border-top: 1px solid var(--cf-faint);
+      font-size: calc(24px * var(--cf-scale));
       text-transform: lowercase;
     }
-    .cm-finish[hidden] { display: none; }
-    .cm-finish p { margin: 0; }
+    .cf-finish[hidden] { display: none; }
+    .cf-finish p { margin: 0; }
 
     @media (max-width: 900px) {
-      .cm-main { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+      .cf-main { grid-template-columns: minmax(0, 1fr); gap: 48px; }
     }
 
     @media (max-width: 600px) {
-      .cm-toolbar { padding: 8px 16px; }
-      .cm-card { padding: 20px 16px 64px; gap: 32px; }
+      .cf-toolbar { padding: 8px 16px; }
+      .cf-card { padding: 20px 16px 64px; gap: 32px; }
       /* The title is already the biggest text, so on phones it stays at
          40px: any bigger and a long word no longer fits beside the
          thumbnail. A+ still scales everything else. */
-      .cm-title { font-size: 40px; }
+      .cf-title { font-size: 40px; }
       /* Thumbnail beside the title only; the times use the full width. */
-      .cm-header.has-hero { grid-template-columns: minmax(0, 1fr) 96px; grid-template-rows: auto auto; column-gap: 16px; }
-      .cm-header.has-hero .cm-hero { grid-row: 1; align-self: start; }
-      .cm-header.has-hero .cm-title { grid-row: 1; align-self: center; }
-      .cm-header.has-hero .cm-meta { grid-column: 1 / -1; grid-row: 2; }
+      .cf-header.has-hero { grid-template-columns: minmax(0, 1fr) 96px; grid-template-rows: auto auto; column-gap: 16px; }
+      .cf-header.has-hero .cf-hero { grid-row: 1; align-self: start; }
+      .cf-header.has-hero .cf-title { grid-row: 1; align-self: center; }
+      .cf-header.has-hero .cf-meta { grid-column: 1 / -1; grid-row: 2; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1762,7 +1762,7 @@
     };
   }
 
-  window.__chefsMode = { toggle, open, close, getState };
+  window.__chefFito = { toggle, open, close, getState };
   // Clicking while the overlay is open closes it; otherwise open it.
   if (!wasOpen) open();
 })();

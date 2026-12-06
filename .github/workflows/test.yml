@@ -1,4 +1,4 @@
-# Runs on every push and pull request: the offline tests, then Chef's Mode on
+# Runs on every push and pull request: the offline tests, then Chef Fito on
 # every page in tests/recipe-urls.txt. To block merging when it fails:
 # Settings > Branches > main > Require status checks > "test".
 name: test

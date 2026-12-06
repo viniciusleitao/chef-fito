@@ -28,7 +28,7 @@ test("asks for no more permissions than it needs", () => {
 });
 
 test("the extension loads and its service worker starts", async () => {
-  const context = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), "chefs-mode-")), {
+  const context = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), "chef-fito-")), {
     channel: "chromium",
     args: [`--disable-extensions-except=${ROOT}`, `--load-extension=${ROOT}`]
   });
@@ -39,7 +39,7 @@ test("the extension loads and its service worker starts", async () => {
     worker.on("console", (msg) => msg.type() === "error" && errors.push(msg.text()));
     expect(worker.url()).toMatch(/^chrome-extension:\/\/[a-p]{32}\/background\.js$/);
     const name = await worker.evaluate(() => chrome.runtime.getManifest().name);
-    expect(name).toBe("Chef's Mode");
+    expect(name).toBe("Chef Fito");
     expect(errors).toEqual([]);
   } finally {
     await context.close();
