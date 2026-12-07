@@ -33,7 +33,8 @@
     previousHtmlOverflow: "",
     previousBodyOverflow: "",
     root: null,
-    shadow: null
+    shadow: null,
+    chefTimer: null
   };
 
   /* ------------------------------------------------------------------ */
@@ -781,13 +782,19 @@
     svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("focusable", "false");
     if (className) svg.setAttribute("class", className);
-    for (const [fill, d] of layers) {
-      const path = document.createElementNS(SVG_NS, "path");
-      path.setAttribute("fill", fill);
-      path.setAttribute("d", d);
-      svg.append(path);
-    }
+    drawPixels(svg, layers);
     return svg;
+  }
+
+  function drawPixels(svg, layers) {
+    svg.replaceChildren(
+      ...layers.map(([fill, d]) => {
+        const path = document.createElementNS(SVG_NS, "path");
+        path.setAttribute("fill", fill);
+        path.setAttribute("d", d);
+        return path;
+      })
+    );
   }
 
   // One-colour glyph from rows of "X" (filled) and "." (empty), drawn in
@@ -852,6 +859,582 @@
 
   function chefSprite(className) {
     return pixelArt(16, 16, CHEF_SPRITE, `cf-sprite ${className || ""}`.trim());
+  }
+
+  // Header animations: 16x16 frames, one character per pixel ("." is
+  // empty). The header plays a random one, then picks another.
+  const CHEF_COLOURS = {
+    B: "#a8693a",
+    C: "#e8782a",
+    G: "#b9b2ad",
+    M: "#d3715a",
+    N: "#6d9a3f",
+    O: "#3d1209",
+    P: "#f3d9a6",
+    R: "#c23a1c",
+    S: "#eec9bd",
+    W: "#fbf1ea",
+    Y: "#f0b93a",
+    g: "#7d746f",
+    s: "#e09f8b"
+  };
+
+  const CHEF_ANIMATIONS = {
+    stirring: [
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO..O",
+        "..OSSSOSSOSSSOOB",
+        "..OSSSOSSOSSSOBO",
+        "...OsSSSSSSsOBO.",
+        ".G..OsSMMSsOSO..",
+        ".OOOOOOOOOOBOOO.",
+        "OgGGGGGGGGGGGGgO",
+        "OgGGGGGGGGGGGGgO",
+        ".OOOOOOOOOOOOOO."
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO.O.",
+        "..OSSSOSSOSSSOBO",
+        ".GOSSSOSSOSSSOBO",
+        "G..OsSSSSSSsO.BO",
+        "....OsSMMSsOOSO.",
+        ".OOOOOOOOOOOOBO.",
+        "OgGGGGGGGGGGGGgO",
+        "OgGGGGGGGGGGGGgO",
+        ".OOOOOOOOOOOOOO."
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        ".G.OsSSSSSSsO..O",
+        "G.OSSSOSSOSSSOOB",
+        "..OSSSOSSOSSSOBO",
+        "...OsSSSSSSsOBO.",
+        "....OsSMMSsOSO..",
+        ".OOOOOOOOOOBOOO.",
+        "OgGGGGGGGGGGGGgO",
+        "OgGGGGGGGGGGGGgO",
+        ".OOOOOOOOOOOOOO."
+      ]
+    ],
+    chopping: [
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWOO.",
+        ".OWWWWWWWWWWOGO.",
+        ".OSWWWWWWWWWOGO.",
+        "..OSSWWWWWWSOGO.",
+        "...ORRRRRRRROOO.",
+        "...OsSSSSSSsOBO.",
+        "..OSSSOSSOSSOSSO",
+        "..OSSSOSSOSSOSSO",
+        "...OsSSSSSSsOOWO",
+        "NN..OsSMMSsO.OWO",
+        "NCCCCCCCCCCC.OWO",
+        "OOOOOOOOOOOOOOOO",
+        "OBBBBBBBBBBBBBBO",
+        "OOOOOOOOOOOOOOOO"
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSOSSOSSSO..",
+        "..OSSSOSSOSSSOOO",
+        "...OsSSSSSSsOSSO",
+        "NN..OsSMMSsOOBWO",
+        "NCCCCCCCCCCCOGWO",
+        "OOOOOOOOOOOOOOOO",
+        "OBBBBBBBBBBBBBBO",
+        "OOOOOOOOOOOOOOOO"
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSOSSOSSSO..",
+        "..OSSSOSSOSSSOOO",
+        "...OsSSSSSSsOSSO",
+        "NN..OsSOOSsOOBWO",
+        "NCCCCCCCCCCCOGWO",
+        "OOOOOOOOOOOOOOOO",
+        "OBBBBBBBBBBBCBBO",
+        "OOOOOOOOOOOOOOOO"
+      ]
+    ],
+    tasting: [
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSSSSSSSSO..",
+        "..OSSOOSOOSSSO..",
+        "...OsSSSSSSsOOO.",
+        "....OsOGGOBBBSO.",
+        "...OOWWOOWOOOO..",
+        "..OSOWWWWWWOO...",
+        "...OOWWWWWWOO...",
+        "....ORROORRO...."
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        ".Y.ORRRRRRRRO...",
+        "...OsSSSSSSsO.Y.",
+        "..OSSSSSSSSSSO..",
+        "..OSSOOSOOSSSO..",
+        "...OsSSSSSSsOOO.",
+        "....OsOGGOBBBSO.",
+        "...OOWWOOWOOOO..",
+        "..OSOWWWWWWOO...",
+        "...OOWWWWWWOO...",
+        "....ORROORRO...."
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OYWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO.Y",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "Y.OSSSOSSOSSSO..",
+        "..OSSSOSSOSSSO..",
+        "...OsSSSSSSsOOO.",
+        "....OsOGGOBBBSO.",
+        "...OOWWOOWOOOO..",
+        "..OSOWWWWWWOO...",
+        "...OOWWWWWWOO...",
+        "....ORROORRO...."
+      ]
+    ],
+    flipping: [
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSOSSOSSSO..",
+        "..OSSSOSSOSSSO..",
+        "...OsSSSSSSsOOO.",
+        "....OsSMMSsOOYYO",
+        "...OOWWWWWWOOOOO",
+        "..OSOWWWWWWOSggO",
+        "...OOWWWWWSOOOOO",
+        "....ORROORRO...."
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRROOO.",
+        "...OsSSSSSSsOYYO",
+        "..OSSSOSSOSSSOO.",
+        "..OSSSOSSOSSSO..",
+        "...OsSSSSSSsOOOO",
+        "....OsSOOSsOSggO",
+        "...OOWWWWWWOOOOO",
+        "..OSOWWWWWWOO...",
+        "...OOWWWWWSOO...",
+        "....ORROORRO...."
+      ],
+      [
+        "....OOOOOOO.OOO.",
+        "..OOWWWWWWWOYYYO",
+        ".OWWWWWWWWWOOOOO",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSOSSOSSSO..",
+        "..OSSSOSSOSSSO..",
+        "...OsSSSSSSsO...",
+        "....OsSOOSsOOOOO",
+        "...OOWWWWWWOSggO",
+        "..OSOWWWWWWOOOOO",
+        "...OOWWWWWSOO...",
+        "....ORROORRO...."
+      ]
+    ],
+    chefs_kiss: [
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSSSSSSSSO..",
+        "..OSSSOSSOSSSO..",
+        "...OsSSSSSSsO...",
+        "....OsSOSSOO....",
+        "...OOWWWOSSO....",
+        "..OSOWWWWOOO....",
+        "...OOWWWWWWOO...",
+        "....ORROORRO...."
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO.R.",
+        "...OsSSSSSSsORRR",
+        "..OSSSSSSSSSSORO",
+        "..OSSSOSSOSSSO..",
+        "...OsSSSSSSsO...",
+        "....OsSOSSOO....",
+        "...OOWWWOSSO....",
+        "..OSOWWWWOOO....",
+        "...OOWWWWWWOO...",
+        "....ORROORRO...."
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSOR.",
+        "...ORRRRRRRRORRR",
+        "...OsSSSSSSsO.R.",
+        "..OSSSSSSSSSSO..",
+        "..OSSSOSSOSSSO.Y",
+        "...OsSSSSSSsO...",
+        "....OsSOSSOO....",
+        "...OOWWWOSSO....",
+        "..OSOWWWWOOO....",
+        "...OOWWWWWWOO...",
+        "....ORROORRO...."
+      ]
+    ],
+    reading: [
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSSSSSSSSO..",
+        "..OSSOSSOSSSSO..",
+        "...OsSSSSSSsO...",
+        ".OOOOOOOOOOOOOO.",
+        ".OWWWWWWOWWWWWO.",
+        "OSOgggWWOWgggWOS",
+        ".OWWWWWWOWWWWWO.",
+        ".OOOOOOOOOOOOOO."
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSSSSSSSSO..",
+        "..OSSSOSSOSSSO..",
+        "...OsSSSSSSsO...",
+        ".OOOOOOOOOOOOOO.",
+        ".OWWWWWWOWWWWWO.",
+        "OSOgggWWOWgggWOS",
+        ".OWWWWWWOWWWWWO.",
+        ".OOOOOOOOOOOOOO."
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSSSSSSSSO..",
+        "..OSSSSOSSOSSO..",
+        "...OsSSSSSSsO...",
+        ".OOOOOOOOOOOOOO.",
+        ".OWWWWWWOWWWWWO.",
+        "OSOgggWWOWgggWOS",
+        ".OWWWWWWOWWWWWO.",
+        ".OOOOOOOOOOOOOO."
+      ]
+    ],
+    napping: [
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSSSSSSSSO..",
+        "..OSOOSSOOSSSO..",
+        "...OsSSSSSSsO...",
+        "....OsSSSSsO....",
+        "...OOWWWWWWOO...",
+        "..OSOWWWWWWOSO..",
+        "...OOWWWWWSOO...",
+        "....ORROORRO...."
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWgggg",
+        ".OWWWWWWWWWWWSg.",
+        ".OWWWWWWWWWWWgO.",
+        ".OSWWWWWWWWWgggg",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSSSSSSSSO..",
+        "..OSOOSSOOSSSO..",
+        "...OsSSSSSSsO...",
+        "....OsSMSSsO....",
+        "...OOWWWWWWOO...",
+        "..OSOWWWWWWOSO..",
+        "...OOWWWWWSOO...",
+        "....ORROORRO...."
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWggggO..",
+        ".OWWWWWWWWWgWSO.",
+        ".OWWWWWWWWgWWSO.",
+        ".OSWWWWWWggggSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSSSSSSSSO..",
+        "..OSOOSSOOSSSO..",
+        "...OsSSSSSSsO...",
+        "....OsSOOSsO....",
+        "...OOWWWWWWOO...",
+        "..OSOWWWWWWOSO..",
+        "...OOWWWWWSOO...",
+        "....ORROORRO...."
+      ]
+    ],
+    cake: [
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSOSSOSSSO..",
+        "..OSSSOSSOSSSO..",
+        "...OsSSSSSSsO.Y.",
+        "....OsSMMSsO.OWO",
+        ".OOOOOOOOOOOOOO.",
+        "OSWRWWRWWRWWRWSO",
+        ".OPPPPPPPPPPPPO.",
+        ".OOOOOOOOOOOOOO."
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSOSSOSSSO..",
+        "..OSSSOSSOSSSOY.",
+        "...OsSSSSSSsO.R.",
+        "....OsSMMSsO.OWO",
+        ".OOOOOOOOOOOOOO.",
+        "OSWRWWRWWRWWRWSO",
+        ".OPPPPPPPPPPPPO.",
+        ".OOOOOOOOOOOOOO."
+      ],
+      [
+        "....OOOOOOOO....",
+        "..OOWWWWWWWWOO..",
+        ".OWWWWWWWWWWWSO.",
+        ".OWWWWWWWWWWWSO.",
+        ".OSWWWWWWWWWSSO.",
+        "..OSSWWWWWWSSO..",
+        "...ORRRRRRRRO...",
+        "...OsSSSSSSsO...",
+        "..OSSSSSSSSSSO..",
+        "..OSSSOSSOSSSO..",
+        "...OsSSSSSSsO..Y",
+        "....OsSMMSsO.OWO",
+        ".OOOOOOOOOOOOOO.",
+        "OSWRWWRWWRWWRWSO",
+        ".OPPPPPPPPPPPPO.",
+        ".OOOOOOOOOOOOOO."
+      ]
+    ],
+    waving: [
+      [
+        "...OOOOOOOO.....",
+        ".OOWWWWWWWWOO...",
+        "OWWWWWWWWWWWSO..",
+        "OWWWWWWWWWWWSO..",
+        "OSWWWWWWWWWSSOO.",
+        ".OSSWWWWWWSSOSSO",
+        "..ORRRRRRRROOSSO",
+        "..OsSSSSSSsOOWO.",
+        ".OSSSOSSOSSSOWO.",
+        ".OSSSOSSOSSSOWO.",
+        "..OsSSSSSSsOWO..",
+        "...OsSMMSsOWO...",
+        "..OOWWWWWWWWO...",
+        ".OSOWWWWWWOO....",
+        "..OOWWWWWSOO....",
+        "...ORROORRO....."
+      ],
+      [
+        "...OOOOOOOO.....",
+        ".OOWWWWWWWWOO...",
+        "OWWWWWWWWWWWSO..",
+        "OWWWWWWWWWWWSO..",
+        "OSWWWWWWWWWSSOOO",
+        ".OSSWWWWWWSSOOSS",
+        "..ORRRRRRRROOSSO",
+        "..OsSSSSSSsOOWO.",
+        ".OSSSOSSOSSSOWO.",
+        ".OSSSOSSOSSSOWO.",
+        "..OsSSSSSSsOWO..",
+        "...OsSMMSsOWO...",
+        "..OOWWWWWWWWO...",
+        ".OSOWWWWWWOO....",
+        "..OOWWWWWSOO....",
+        "...ORROORRO....."
+      ],
+      [
+        "...OOOOOOOO.....",
+        ".OOWWWWWWWWOO...",
+        "OWWWWWWWWWWWSO..",
+        "OWWWWWWWWWWWSO..",
+        "OSWWWWWWWWWSSOO.",
+        ".OSSWWWWWWSSOSSO",
+        "..ORRRRRRRROOSSO",
+        "..OsSSSSSSsOOWO.",
+        ".OSSSOSSOSSSOWO.",
+        ".OSSSOSSOSSSOWO.",
+        "..OsSSSSSSsOWO..",
+        "...OsSMMSsOWO...",
+        "..OOWWWWWWWWO...",
+        ".OSOWWWWWWOO....",
+        "..OOWWWWWSOO....",
+        "...ORROORRO....."
+      ]
+    ]
+  };
+
+  const CHEF_FRAME_MS = 360;
+  const CHEF_LOOPS = 4; // times an animation plays before the next one
+
+  // One frame's rows -> fill/path layers for pixelArt, merging runs of a colour.
+  const chefFrameLayers = new Map();
+  function chefLayers(rows) {
+    let layers = chefFrameLayers.get(rows);
+    if (layers) return layers;
+    const paths = {};
+    rows.forEach((row, y) => {
+      for (const m of row.matchAll(/([^.])\1*/g)) {
+        const w = m[0].length;
+        paths[m[1]] = (paths[m[1]] || "") + `M${m.index} ${y}h${w}v1h-${w}z`;
+      }
+    });
+    layers = Object.entries(paths).map(([c, d]) => [CHEF_COLOURS[c], d]);
+    chefFrameLayers.set(rows, layers);
+    return layers;
+  }
+
+  // Plays a random animation on the header chef, then another, until the
+  // overlay closes. Reduced motion keeps the still chef.
+  function startChefAnimation(svg) {
+    stopChefAnimation();
+    if (!svg || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const names = Object.keys(CHEF_ANIMATIONS);
+    let current = null;
+    let tick = 0;
+    const pick = () => {
+      const choices = names.filter((n) => n !== current);
+      current = choices[Math.floor(Math.random() * choices.length)];
+      tick = 0;
+    };
+    const draw = () => {
+      const frames = CHEF_ANIMATIONS[current];
+      drawPixels(svg, chefLayers(frames[tick % frames.length]));
+    };
+    pick();
+    draw();
+    state.chefTimer = setInterval(() => {
+      tick += 1;
+      if (tick >= CHEF_ANIMATIONS[current].length * CHEF_LOOPS) pick();
+      draw();
+    }, CHEF_FRAME_MS);
+  }
+
+  function stopChefAnimation() {
+    clearInterval(state.chefTimer);
+    state.chefTimer = null;
   }
 
   function toggle() {
@@ -922,6 +1505,7 @@
     document.documentElement.appendChild(root);
     applyScale(state.scale, false);
     updateProgress();
+    startChefAnimation(shadow.querySelector(".cf-brand-chef"));
 
     window.addEventListener("keydown", onKeyDown, true);
 
@@ -934,6 +1518,7 @@
   function close() {
     if (!state.active) return;
     state.active = false;
+    stopChefAnimation();
 
     window.removeEventListener("keydown", onKeyDown, true);
 
@@ -998,7 +1583,7 @@
       h(
         "div",
         { class: "cf-brand" },
-        chefSprite(),
+        chefSprite("cf-brand-chef"),
         h(
           "div",
           { class: "cf-brand-text" },
