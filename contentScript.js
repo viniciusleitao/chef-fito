@@ -1387,7 +1387,7 @@
   };
 
   const CHEF_FRAME_MS = 360;
-  const CHEF_LOOPS = 4; // times an animation plays before the next one
+  const CHEF_LOOPS = 8; // times an animation plays before the next one
 
   // One frame's rows -> fill/path layers for pixelArt, merging runs of a colour.
   const chefFrameLayers = new Map();
