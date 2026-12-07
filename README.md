@@ -55,7 +55,7 @@ chef-fito/
 ├── tests/              # Playwright tests, recipe URLs and saved copies
 └── tools/
     ├── make_icons.py   # Renders the toolbar PNGs from icons/icon.svg
-    └── package.sh      # Builds the Chrome Web Store zip (npm run package)
+    └── package.sh      # Builds the Chrome Web Store zip (npm run package), dropping the [DEV] name marker
 ```
 
 ## Releasing to the Chrome Web Store
