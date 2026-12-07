@@ -39,7 +39,7 @@ test("the extension loads and its service worker starts", async () => {
     worker.on("console", (msg) => msg.type() === "error" && errors.push(msg.text()));
     expect(worker.url()).toMatch(/^chrome-extension:\/\/[a-p]{32}\/background\.js$/);
     const name = await worker.evaluate(() => chrome.runtime.getManifest().name);
-    expect(name).toBe("Chef Fito");
+    expect(name).toBe("Chef Fito [DEV]");
     expect(errors).toEqual([]);
   } finally {
     await context.close();

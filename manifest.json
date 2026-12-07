@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Chef Fito",
+  "name": "Chef Fito [DEV]",
   "description": "Strip bloated recipe pages down to just ingredients, steps, and a main image in a high-contrast, large-type cooking view.",
   "version": "1.0.0",
   "minimum_chrome_version": "102",
@@ -13,7 +13,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Chef Fito",
+    "default_title": "Chef Fito [DEV]",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
