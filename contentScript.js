@@ -29,6 +29,13 @@
     checkedIngredients: new Set(carried?.checkedIngredients || []),
     doneSteps: new Set(carried?.doneSteps || []),
     scale: carried?.scale ?? 1,
+    // "light", "dark", or null to follow the system setting.
+    theme: carried?.theme ?? null,
+    // Servings multiplier for this recipe, and "original", "metric" or "us".
+    factor: carried?.factor ?? 1,
+    units: carried?.units ?? "original",
+    keepAwake: carried?.keepAwake ?? false,
+    wakeLock: null,
     previousFocus: null,
     previousHtmlOverflow: "",
     previousBodyOverflow: "",
@@ -723,9 +730,12 @@
   // preferences are a convenience, so failures are ignored.
   function loadPrefs() {
     try {
-      chrome.storage.local.get(["scale"], (data) => {
+      chrome.storage.local.get(["scale", "theme", "units", "keepAwake"], (data) => {
         if (chrome.runtime.lastError || !state.active) return;
         if (typeof data?.scale === "number") applyScale(data.scale, false);
+        if (data?.theme === "light" || data?.theme === "dark") applyTheme(data.theme, false);
+        if (UNIT_LABELS[data?.units]) setUnits(data.units, false);
+        if (canKeepAwake && typeof data?.keepAwake === "boolean") setKeepAwake(data.keepAwake, false);
       });
     } catch {}
   }
@@ -742,8 +752,336 @@
     if (state.shadow) {
       state.shadow.querySelector("[data-action='smaller']").disabled = state.scale <= MIN_SCALE;
       state.shadow.querySelector("[data-action='larger']").disabled = state.scale >= MAX_SCALE;
+      state.shadow.querySelector("[data-scale-value]").textContent = `${Math.round(state.scale * 100)}%`;
     }
     if (persist) savePref("scale", state.scale);
+  }
+
+  function currentTheme() {
+    if (state.theme) return state.theme;
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+
+  function applyTheme(theme, persist = true) {
+    if (theme) state.theme = theme;
+    const resolved = currentTheme();
+    if (state.root) state.root.dataset.theme = resolved;
+    if (state.shadow) {
+      state.shadow.querySelectorAll("[data-theme-option]").forEach((btn) => {
+        btn.setAttribute("aria-checked", String(btn.dataset.themeOption === resolved));
+      });
+    }
+    if (persist) savePref("theme", state.theme);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Quantities: scaling servings and converting units                   */
+  /* ------------------------------------------------------------------ */
+
+  const FRACTIONS = { "¼": 1 / 4, "½": 1 / 2, "¾": 3 / 4, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 1 / 8, "⅜": 3 / 8, "⅝": 5 / 8, "⅞": 7 / 8 };
+  const FRAC = "[¼½¾⅓⅔⅛⅜⅝⅞]";
+  const NUM = `(?:\\d+\\s+\\d+[/⁄]\\d+|\\d+\\s*${FRAC}|\\d+[/⁄]\\d+|${FRAC}|\\d+(?:[.,]\\d+)?)`;
+
+  // Every unit Chef Fito understands. `base` converts to grams, millilitres
+  // or centimetres; "neutral" units (spoons) are used everywhere and stay
+  // as they are.
+  const UNITS = {
+    g: { kind: "mass", system: "metric", base: 1, words: "g|gr|grams?|grammes?|gramos?|gramas?|grammi|gramm" },
+    kg: { kind: "mass", system: "metric", base: 1000, words: "kg|kgs|kilos?|kilograms?|kilogrammes?|kilogramos?|kilogrammi" },
+    oz: { kind: "mass", system: "us", base: 28.3495, words: "oz|ounces?" },
+    lb: { kind: "mass", system: "us", base: 453.592, words: "lbs?|pounds?" },
+    ml: { kind: "volume", system: "metric", base: 1, words: "ml|mls|millilit(?:re|er)s?|millilitri|mililitros?" },
+    cl: { kind: "volume", system: "metric", base: 10, words: "cl" },
+    dl: { kind: "volume", system: "metric", base: 100, words: "dl" },
+    l: { kind: "volume", system: "metric", base: 1000, words: "l|lit(?:re|er)s?|litros?|litri" },
+    floz: { kind: "volume", system: "us", base: 29.5735, words: "fl\\.?\\s?oz|fluid\\s+ounces?" },
+    cup: { kind: "volume", system: "us", base: 240, words: "cups?|xícaras?|tazas?" },
+    pint: { kind: "volume", system: "us", base: 473.176, words: "pints?|pt" },
+    quart: { kind: "volume", system: "us", base: 946.353, words: "quarts?|qt" },
+    tbsp: { kind: "volume", system: "neutral", words: "tbsps?|tablespoons?" },
+    tsp: { kind: "volume", system: "neutral", words: "tsps?|teaspoons?" },
+    mm: { kind: "length", system: "metric", base: 0.1, words: "mm" },
+    cm: { kind: "length", system: "metric", base: 1, words: "cm|centimet(?:re|er)s?" },
+    inch: { kind: "length", system: "us", base: 2.54, words: "inch(?:es)?|in\\." },
+    c: { kind: "temp", system: "metric", words: "[°º]\\s?C|degrees\\s+(?:C|celsius)|celsius|C" },
+    f: { kind: "temp", system: "us", words: "[°º]\\s?F|degrees\\s+(?:F|fahrenheit)|fahrenheit|F" }
+  };
+
+  const UNIT_ALT = Object.entries(UNITS)
+    .map(([key, unit]) => `(?<u_${key}>${unit.words})`)
+    .join("|");
+
+  // A quantity: a number or range, optionally followed by a unit ("9-inch"
+  // too). It must not sit inside a Latin word ("E120") or be the second half
+  // of a fraction, but may follow Japanese ("大さじ2") or a slash ("180C/160C").
+  const QTY_RE = new RegExp(
+    `(?<![\\p{Script=Latin}\\d.,⁄])(?<!\\d[/⁄])(${NUM})(?:(\\s*(?:-|–|—|to|a)\\s*)(${NUM}))?(?:(\\s*-?\\s*)(${UNIT_ALT})(?![\\p{L}\\p{N}]))?`,
+    "giu"
+  );
+
+  function parseNumber(str) {
+    let m;
+    const style = /[/⁄]/.test(str) || /[¼½¾⅓⅔⅛⅜⅝⅞]/.test(str) ? "fraction" : /,/.test(str) ? "comma" : "decimal";
+    let value;
+    if ((m = str.match(/^(\d+)\s+(\d+)[/⁄](\d+)$/))) value = +m[1] + m[2] / m[3];
+    else if ((m = str.match(/^(\d+)\s*([¼½¾⅓⅔⅛⅜⅝⅞])$/))) value = +m[1] + FRACTIONS[m[2]];
+    else if ((m = str.match(/^(\d+)[/⁄](\d+)$/))) value = m[1] / m[2];
+    else if (FRACTIONS[str] != null) value = FRACTIONS[str];
+    else if (/^\d{1,3},\d{3}$/.test(str)) return { value: +str.replace(",", ""), style: "decimal" };
+    else value = +str.replace(",", ".");
+    return { value, style };
+  }
+
+  const NICE_FRACTIONS = [
+    [0, ""], [1 / 8, "⅛"], [1 / 4, "¼"], [1 / 3, "⅓"], [1 / 2, "½"], [2 / 3, "⅔"], [3 / 4, "¾"], [1, ""]
+  ];
+
+  function formatFraction(value, fractions = NICE_FRACTIONS) {
+    let whole = Math.floor(value);
+    let best = fractions[0];
+    for (const f of fractions) if (Math.abs(value - whole - f[0]) < Math.abs(value - whole - best[0])) best = f;
+    if (best[0] === 1) {
+      whole += 1;
+      best = fractions[0];
+    }
+    if (!whole && !best[1]) return formatDecimal(value, "decimal", 2);
+    return `${whole || ""}${best[1]}`;
+  }
+
+  function formatDecimal(value, style, digits) {
+    const text = String(Number(value.toFixed(digits)));
+    return style === "comma" ? text.replace(".", ",") : text;
+  }
+
+  // A scaled amount, written the way the recipe wrote it where possible.
+  function formatScaled(value, style, unitKey) {
+    const metric = unitKey && UNITS[unitKey].system === "metric";
+    if (!metric && (style === "fraction" || value < 10) && value % 1) {
+      const fraction = formatFraction(value);
+      // Only use a fraction when it's close; 0.4 egg is clearer than ⅓.
+      if (Math.abs(parseNumber(fraction.replace(/^(\d+)(\D)/, "$1 $2")).value - value) < 0.04) return fraction;
+    }
+    if (value >= 100) return formatDecimal(Math.round(value), style, 0);
+    return formatDecimal(value, style, value >= 10 ? 1 : 2);
+  }
+
+  const roundTo = (value, step) => Math.round(value / step) * step;
+
+  // Converts one amount (or both ends of a range) to the other system.
+  // Returns [values, unit label], or null when there is nothing to do.
+  function convertAmount(values, unitKey, target, style) {
+    const unit = UNITS[unitKey];
+    if (unit.system === "neutral" || unit.system === target) return null;
+
+    if (unit.kind === "temp") {
+      const out = values.map((v) =>
+        target === "us"
+          ? (f => roundTo(f, f >= 275 ? 25 : 5))((v * 9) / 5 + 32)
+          : roundTo(((v - 32) * 5) / 9, 5)
+      );
+      return [out.map(String), target === "us" ? "°F" : "°C"];
+    }
+
+    const base = values.map((v) => v * unit.base);
+    const lead = base[0];
+    if (target === "metric") {
+      if (unit.kind === "length") return [base.map((v) => formatDecimal(roundTo(v, 0.5), style, 1)), "cm"];
+      const big = lead >= 1000;
+      const label = unit.kind === "mass" ? (big ? "kg" : "g") : big ? "l" : "ml";
+      return [
+        base.map((v) => {
+          if (big) return formatDecimal(v / 1000, style, 2);
+          return String(v >= 100 ? roundTo(v, 5) : Math.round(v) || formatDecimal(v, style, 1));
+        }),
+        label
+      ];
+    }
+
+    let label, per;
+    if (unit.kind === "mass") [label, per] = lead >= 453.592 ? ["lb", 453.592] : ["oz", 28.3495];
+    else if (unit.kind === "length") [label, per] = ["in", 2.54];
+    else if (lead < 14.787) [label, per] = ["tsp", 4.929];
+    else if (lead < 59.15) [label, per] = ["tbsp", 14.787];
+    else [label, per] = [lead / 240 === 1 ? "cup" : "cups", 240];
+    if (label === "cups" && base.every((v) => v / 240 <= 1)) label = "cup";
+    // Inches to the half; cups without eighths, which nobody measures.
+    const steps = label === "in" ? NICE_FRACTIONS.filter(([f]) => f % 0.5 === 0) : per === 240 ? NICE_FRACTIONS.filter(([f]) => f !== 1 / 8) : NICE_FRACTIONS;
+    return [base.map((v) => (v / per >= 10 ? String(Math.round(v / per)) : formatFraction(v / per, steps))), label];
+  }
+
+  // Scales and/or converts every quantity in a line of text. `scale` is
+  // false for method steps: their numbers are times and temperatures.
+  function transformQuantities(text, { factor = 1, units = "original", scale = true } = {}) {
+    if (factor === 1 && units === "original") return text;
+    return text.replace(QTY_RE, (match, n1, sep, n2, gap, unitText, ...rest) => {
+      const offset = rest.find((x) => typeof x === "number");
+      const groups = rest[rest.length - 1];
+      let unitKey = unitText ? Object.keys(UNITS).find((k) => groups[`u_${k}`] != null) : null;
+      // A bare "C" or "F" only means degrees when written in capitals after
+      // an oven-sized number ("180C").
+      if (unitKey && (unitKey === "c" || unitKey === "f") && /^[cf]$/i.test(unitText)) {
+        if (unitText !== unitText.toUpperCase() || parseNumber(n1).value < 100) unitKey = null;
+      }
+      const unit = unitKey ? UNITS[unitKey] : null;
+      const trailing = unitKey ? "" : (gap || "") + (unitText || "");
+
+      const before = text.slice(0, offset);
+      const inParens = (before.match(/\(/g) || []).length > (before.match(/\)/g) || []).length;
+      const afterTimes = /\d\s*[x×]\s*$/.test(before);
+      const first = parseNumber(n1);
+      const values = [first.value, n2 ? parseNumber(n2).value : null].filter((v) => v != null);
+      if (values.some((v) => !isFinite(v))) return match;
+
+      const scaling =
+        scale && factor !== 1 && !inParens && !afterTimes && !(unit && (unit.kind === "temp" || unit.kind === "length"));
+      const scaled = scaling ? values.map((v) => v * factor) : values;
+
+      const converted = unit && units !== "original" ? convertAmount(scaled, unitKey, units, first.style) : null;
+      if (converted) {
+        const [out, label] = converted;
+        const range = out.length > 1 ? `${out[0]}${sep}${out[1]}` : out[0];
+        const joiner = label.startsWith("°") ? "" : gap && gap.includes("-") ? "-" : " ";
+        return `${range}${joiner}${label}${trailing}`;
+      }
+      if (!scaling) return match;
+      const out = scaled.map((v) => formatScaled(v, first.style, unitKey));
+      const range = out.length > 1 ? `${out[0]}${sep}${out[1]}` : out[0];
+      return `${range}${gap || ""}${unitText || ""}`;
+    });
+  }
+
+  function applyQuantities() {
+    if (!state.shadow) return;
+    const { factor, units } = state;
+    state.shadow.querySelectorAll("[data-src]").forEach((el) => {
+      const kind = el.dataset.q;
+      el.textContent = transformQuantities(el.dataset.src, {
+        factor: kind === "step" ? 1 : factor,
+        units: kind === "serves" ? "original" : units,
+        scale: kind !== "step"
+      });
+    });
+    const label = [factor !== 1 ? `×${formatFraction(factor)}` : "", units !== "original" ? UNIT_LABELS[units] : ""]
+      .filter(Boolean)
+      .join(" · ");
+    state.shadow.querySelectorAll("[data-adjust]").forEach((el) => {
+      el.textContent = label;
+      el.hidden = !label;
+    });
+    state.shadow.querySelectorAll("[data-factor]").forEach((btn) => {
+      btn.setAttribute("aria-checked", String(Number(btn.dataset.factor) === factor));
+    });
+    state.shadow.querySelectorAll("[data-units]").forEach((btn) => {
+      btn.setAttribute("aria-checked", String(btn.dataset.units === units));
+    });
+  }
+
+  const UNIT_LABELS = { original: "as written", metric: "metric", us: "US" };
+
+  function setFactor(factor) {
+    state.factor = factor;
+    applyQuantities();
+  }
+
+  function setUnits(units, persist = true) {
+    state.units = units;
+    applyQuantities();
+    if (persist) savePref("units", units);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Keep the screen awake                                               */
+  /* ------------------------------------------------------------------ */
+
+  const canKeepAwake = "wakeLock" in navigator;
+
+  async function acquireWakeLock() {
+    if (!state.active || !state.keepAwake || state.wakeLock || document.visibilityState !== "visible") return;
+    try {
+      const lock = await navigator.wakeLock.request("screen");
+      if (!state.active || !state.keepAwake) return lock.release();
+      state.wakeLock = lock;
+      lock.addEventListener("release", () => {
+        if (state.wakeLock === lock) state.wakeLock = null;
+      });
+    } catch {}
+  }
+
+  function releaseWakeLock() {
+    const lock = state.wakeLock;
+    state.wakeLock = null;
+    lock?.release().catch(() => {});
+  }
+
+  // The browser drops the lock whenever the tab is hidden; take it back.
+  function onVisibilityChange() {
+    if (document.visibilityState === "visible") acquireWakeLock();
+  }
+
+  function setKeepAwake(on, persist = true) {
+    state.keepAwake = on;
+    state.shadow?.querySelectorAll("[data-awake]").forEach((btn) => {
+      btn.setAttribute("aria-checked", String((btn.dataset.awake === "on") === on));
+    });
+    if (on) acquireWakeLock();
+    else releaseWakeLock();
+    if (persist) savePref("keepAwake", on);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Print                                                               */
+  /* ------------------------------------------------------------------ */
+
+  // Hides the page behind the overlay when printing, so only the recipe
+  // is printed (the overlay's own print styles are in STYLES).
+  const PRINT_STYLE_ID = "chef-fito-print";
+  function addPrintStyle() {
+    if (document.getElementById(PRINT_STYLE_ID)) return;
+    const style = document.createElement("style");
+    style.id = PRINT_STYLE_ID;
+    style.textContent = `@media print { html > body { display: none !important; } html { overflow: visible !important; } }`;
+    document.documentElement.appendChild(style);
+  }
+
+  function printRecipe() {
+    closeMenu(false);
+    window.print();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Settings menu                                                       */
+  /* ------------------------------------------------------------------ */
+
+  function menuParts() {
+    const shadow = state.shadow;
+    return shadow ? [shadow.querySelector(".cf-menu-button"), shadow.querySelector(".cf-menu")] : [];
+  }
+
+  function isMenuOpen() {
+    const [, menu] = menuParts();
+    return !!menu && !menu.hidden;
+  }
+
+  function openMenu() {
+    const [button, menu] = menuParts();
+    if (!menu) return;
+    menu.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    menu.querySelector("button:not([disabled])")?.focus({ preventScroll: true });
+  }
+
+  function closeMenu(restoreFocus = true) {
+    const [button, menu] = menuParts();
+    if (!menu || menu.hidden) return;
+    menu.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    if (restoreFocus) button.focus({ preventScroll: true });
+  }
+
+  function onShellPointerDown(event) {
+    if (!isMenuOpen()) return;
+    if (event.composedPath().some((el) => el.classList?.contains("cf-menu-wrap"))) return;
+    closeMenu(false);
   }
 
   /* ------------------------------------------------------------------ */
@@ -834,6 +1172,20 @@
     "X...X..X.",
     "X...X....",
     "X...X...."
+  ];
+
+  // Settings menu: three stacked pixel dots.
+  const PIXEL_MENU = [
+    "XX",
+    "XX",
+    "..",
+    "..",
+    "XX",
+    "XX",
+    "..",
+    "..",
+    "XX",
+    "XX"
   ];
 
   const PIXEL_CLOSE = [
@@ -1530,6 +1882,7 @@
     if (state.url !== location.href || !state.recipe) {
       const recipe = extractRecipe();
       const shape = recipeShape(recipe);
+      if (state.url !== location.href) state.factor = 1;
       if (state.url !== location.href || state.shape !== shape) {
         state.checkedIngredients.clear();
         state.doneSteps.clear();
@@ -1544,6 +1897,7 @@
     root.setAttribute("aria-modal", "true");
     root.setAttribute("aria-label", "Chef Fito");
     root.style.setProperty("--cf-scale", String(state.scale));
+    root.dataset.theme = currentTheme();
 
     const shadow = root.attachShadow({ mode: "open" });
     shadow.append(h("style", { text: STYLES }), render(state.recipe));
@@ -1560,10 +1914,16 @@
 
     document.documentElement.appendChild(root);
     applyScale(state.scale, false);
+    applyTheme(null, false);
+    applyQuantities();
+    if (canKeepAwake) setKeepAwake(state.keepAwake, false);
+    addPrintStyle();
     updateProgress();
     startChefAnimation(shadow.querySelector(".cf-brand-chef"));
 
     window.addEventListener("keydown", onKeyDown, true);
+    shadow.addEventListener("pointerdown", onShellPointerDown);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     // Focus the panel itself: keyboard scrolling works straight away and no
     // focus ring appears on a button nobody pressed.
@@ -1577,6 +1937,9 @@
     stopChefAnimation();
 
     window.removeEventListener("keydown", onKeyDown, true);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    releaseWakeLock();
+    document.getElementById(PRINT_STYLE_ID)?.remove();
 
     state.root?.remove();
     state.root = null;
@@ -1598,7 +1961,9 @@
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      close();
+      // Escape closes the menu first, then the overlay.
+      if (isMenuOpen()) closeMenu();
+      else close();
       return;
     }
 
@@ -1606,7 +1971,7 @@
     if (event.key === "Tab") {
       const focusables = Array.from(
         state.shadow.querySelectorAll("button:not([disabled]), input, [tabindex='0']")
-      );
+      ).filter((el) => el.getClientRects().length > 0); // skips the closed menu
       if (!focusables.length) return;
       const index = focusables.indexOf(state.shadow.activeElement);
       const last = focusables.length - 1;
@@ -1619,6 +1984,30 @@
         focusables[next].focus();
       }
     }
+  }
+
+  // A labelled row of radio buttons in the settings menu.
+  function menuChoices(label, key, options, onPick) {
+    const labelId = `cf-${key}-label`;
+    return h(
+      "div",
+      { class: "cf-menu-row" },
+      h("span", { class: "cf-menu-label", id: labelId, text: label }),
+      h(
+        "div",
+        { class: "cf-segmented", role: "radiogroup", "aria-labelledby": labelId },
+        options.map(([value, text]) =>
+          h("button", {
+            class: "cf-segment",
+            role: "radio",
+            "aria-checked": "false",
+            [`data-${key}`]: String(value),
+            text,
+            onclick: () => onPick(String(value))
+          })
+        )
+      )
+    );
   }
 
   function render(recipe) {
@@ -1656,26 +2045,86 @@
         "div",
         { class: "cf-tools" },
         h(
-          "button",
-          {
-            class: "cf-tool cf-size",
-            "data-action": "smaller",
-            "aria-label": "Smaller text",
-            title: "Smaller text",
-            onclick: () => applyScale(state.scale - SCALE_STEP)
-          },
-          pixelGlyph(PIXEL_SMALLER)
-        ),
-        h(
-          "button",
-          {
-            class: "cf-tool cf-size",
-            "data-action": "larger",
-            "aria-label": "Larger text",
-            title: "Larger text",
-            onclick: () => applyScale(state.scale + SCALE_STEP)
-          },
-          pixelGlyph(PIXEL_LARGER)
+          "div",
+          { class: "cf-menu-wrap" },
+          h(
+            "button",
+            {
+              class: "cf-tool cf-menu-button",
+              "aria-label": "Settings",
+              title: "Settings",
+              "aria-haspopup": "true",
+              "aria-expanded": "false",
+              "aria-controls": "cf-menu",
+              onclick: () => (isMenuOpen() ? closeMenu() : openMenu())
+            },
+            pixelGlyph(PIXEL_MENU)
+          ),
+          h(
+            "div",
+            { class: "cf-menu", id: "cf-menu", role: "group", "aria-label": "Settings", hidden: true },
+            h(
+              "div",
+              { class: "cf-menu-row" },
+              h("span", { class: "cf-menu-label", id: "cf-theme-label", text: "Theme" }),
+              h(
+                "div",
+                { class: "cf-segmented", role: "radiogroup", "aria-labelledby": "cf-theme-label" },
+                ["light", "dark"].map((theme) =>
+                  h("button", {
+                    class: "cf-segment",
+                    role: "radio",
+                    "aria-checked": "false",
+                    "data-theme-option": theme,
+                    text: theme,
+                    onclick: () => applyTheme(theme)
+                  })
+                )
+              )
+            ),
+            h(
+              "div",
+              { class: "cf-menu-row" },
+              h("span", { class: "cf-menu-label", text: "Text size" }),
+              h(
+                "div",
+                { class: "cf-stepper" },
+                h(
+                  "button",
+                  {
+                    class: "cf-tool cf-size",
+                    "data-action": "smaller",
+                    "aria-label": "Smaller text",
+                    title: "Smaller text",
+                    onclick: () => applyScale(state.scale - SCALE_STEP)
+                  },
+                  pixelGlyph(PIXEL_SMALLER)
+                ),
+                h("span", { class: "cf-scale-value", "data-scale-value": "", "aria-live": "polite" }),
+                h(
+                  "button",
+                  {
+                    class: "cf-tool cf-size",
+                    "data-action": "larger",
+                    "aria-label": "Larger text",
+                    title: "Larger text",
+                    onclick: () => applyScale(state.scale + SCALE_STEP)
+                  },
+                  pixelGlyph(PIXEL_LARGER)
+                )
+              )
+            ),
+            menuChoices("Servings", "factor", [[0.5, "½×"], [1, "1×"], [2, "2×"], [3, "3×"]], (v) => setFactor(Number(v))),
+            menuChoices("Units", "units", Object.entries(UNIT_LABELS), (v) => setUnits(v)),
+            canKeepAwake
+              ? menuChoices("Keep screen on", "awake", [["off", "off"], ["on", "on"]], (v) => setKeepAwake(v === "on"))
+              : null,
+            h(
+              "div",
+              { class: "cf-menu-row" },
+              h("button", { class: "cf-menu-action", "data-action": "print", onclick: printRecipe, text: "Print or save as PDF" })
+            )
+          )
         ),
         h(
           "button",
@@ -1716,7 +2165,12 @@
             "dl",
             { class: "cf-meta" },
             metaItems.map(([label, value]) =>
-              h("div", { class: "cf-meta-item" }, h("dt", { text: label }), h("dd", { text: value }))
+              h(
+                "div",
+                { class: "cf-meta-item" },
+                h("dt", { text: label }),
+                label === "Serves" ? h("dd", { "data-src": value, "data-q": "serves", text: value }) : h("dd", { text: value })
+              )
             )
           )
         : null
@@ -1849,7 +2303,12 @@
     const section = h(
       "section",
       { class: "cf-ingredients", "aria-labelledby": headingId },
-      h("h2", { id: headingId }, "Ingredients", progressBadge("ingredients", startIndex, total))
+      h(
+        "h2",
+        { id: headingId },
+        h("span", {}, "Ingredients", h("span", { class: "cf-adjust", "data-adjust": "", hidden: true })),
+        progressBadge("ingredients", startIndex, total)
+      )
     );
 
     if (!groups.length) {
@@ -1890,7 +2349,7 @@
               }
             }),
             h("span", { class: "cf-check", "aria-hidden": "true" }, pixelGlyph(PIXEL_CHECK)),
-            h("span", { class: "cf-ingredient-text", text })
+            h("span", { class: "cf-ingredient-text", "data-src": text, "data-q": "ing", text })
           )
         );
       })
@@ -1926,6 +2385,8 @@
               role: "button",
               "aria-pressed": String(state.doneSteps.has(index)),
               "data-index": String(index),
+              "data-src": text,
+              "data-q": "step",
               text
             });
             const toggleStep = () => {
@@ -2007,7 +2468,28 @@
       /* Dark brown from the chef sprite's outline, for the text you read
          while cooking: times, ingredients and steps. */
       --cf-ink: #3d1209;
+      --cf-bar: rgba(251, 241, 234, 0.92);
+      --cf-strike: rgba(194, 58, 28, 0.5);
+      --cf-current: rgba(194, 58, 28, 0.08);
+      --cf-shadow: rgba(61, 18, 9, 0.18);
       --cf-font: "Chef Fito Inter", "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+
+    /* Dark kitchen: the sprite's brown outline becomes the background,
+       a lighter tomato keeps the red readable, and cream replaces the ink. */
+    :host([data-theme="dark"]) {
+      color-scheme: dark;
+      --cf-bg: #1f0d07;
+      --cf-fg: #f07a5a;
+      --cf-muted: rgba(240, 122, 90, 0.7);
+      --cf-faint: rgba(240, 122, 90, 0.24);
+      --cf-tint: rgba(240, 122, 90, 0.08);
+      --cf-accent: #f07a5a;
+      --cf-ink: #fbf1ea;
+      --cf-bar: rgba(31, 13, 7, 0.92);
+      --cf-strike: rgba(240, 122, 90, 0.5);
+      --cf-current: rgba(240, 122, 90, 0.12);
+      --cf-shadow: rgba(0, 0, 0, 0.5);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -2036,7 +2518,7 @@
       justify-content: space-between;
       gap: 16px;
       padding: 12px 24px;
-      background: rgba(251, 241, 234, 0.92);
+      background: var(--cf-bar);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--cf-faint);
     }
@@ -2100,6 +2582,81 @@
     .cf-tool:hover:not([disabled]) { background: var(--cf-faint); }
     .cf-tool[disabled] { opacity: 0.35; cursor: default; }
     .cf-close svg { width: 14px; height: 14px; }
+    .cf-menu-button svg { width: 4px; height: 20px; }
+    .cf-menu-button[aria-expanded="true"] { background: var(--cf-faint); }
+
+    .cf-menu-wrap { position: relative; }
+    .cf-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      min-width: 300px;
+      max-width: calc(100vw - 32px);
+      padding: 8px 16px;
+      background: var(--cf-bg);
+      border: 1px solid var(--cf-faint);
+      box-shadow: 4px 4px 0 var(--cf-shadow);
+      display: flex;
+      flex-direction: column;
+    }
+    .cf-menu[hidden] { display: none; }
+    .cf-menu-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 8px 0;
+    }
+    .cf-menu-row + .cf-menu-row { border-top: 1px solid var(--cf-faint); }
+    .cf-menu-label {
+      font-size: 14px;
+      text-transform: lowercase;
+      white-space: nowrap;
+    }
+    .cf-segmented { display: flex; border: 1px solid var(--cf-faint); }
+    .cf-segment {
+      font: inherit;
+      font-size: 14px;
+      color: var(--cf-fg);
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      height: 32px;
+      padding: 0 12px;
+      cursor: pointer;
+    }
+    .cf-segment:hover { background: var(--cf-tint); }
+    .cf-segment[aria-checked="true"] { background: var(--cf-fg); color: var(--cf-bg); }
+    .cf-segmented .cf-segment { padding: 0 10px; }
+    .cf-adjust {
+      margin-left: 10px;
+      font-size: 14px;
+      font-weight: 400;
+      text-transform: none;
+      color: var(--cf-muted);
+    }
+    .cf-adjust[hidden] { display: none; }
+    .cf-menu-action {
+      font: inherit;
+      font-size: 14px;
+      text-transform: lowercase;
+      color: var(--cf-fg);
+      background: transparent;
+      border: 1px solid var(--cf-faint);
+      border-radius: 0;
+      width: 100%;
+      height: 36px;
+      cursor: pointer;
+    }
+    .cf-menu-action:hover { background: var(--cf-tint); }
+    .cf-stepper { display: flex; align-items: center; gap: 2px; }
+    .cf-scale-value {
+      min-width: 3.2em;
+      text-align: center;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      color: var(--cf-ink);
+    }
 
     :focus { outline: none; }
     :focus-visible { outline: 2px solid var(--cf-accent); outline-offset: 2px; }
@@ -2306,7 +2863,7 @@
       color: var(--cf-muted);
       text-decoration: line-through;
       text-decoration-thickness: 1px;
-      text-decoration-color: rgba(194, 58, 28, 0.5);
+      text-decoration-color: var(--cf-strike);
     }
 
     .cf-steps { counter-reset: cf-step; }
@@ -2333,7 +2890,7 @@
       font-variant-numeric: tabular-nums;
     }
     .cf-steps li.is-current {
-      background: rgba(194, 58, 28, 0.08);
+      background: var(--cf-current);
       box-shadow: inset 4px 0 0 var(--cf-accent);
     }
     /* Step numbers stay red; finished ones fade with their step. */
@@ -2373,13 +2930,36 @@
       .cf-card { padding: 20px 16px 64px; gap: 32px; }
       /* The title is already the biggest text, so on phones it stays at
          40px: any bigger and a long word no longer fits beside the
-         thumbnail. A+ still scales everything else. */
+         thumbnail. The text size setting still scales everything else. */
       .cf-title { font-size: 40px; }
       /* Thumbnail beside the title only; the times use the full width. */
       .cf-header.has-hero { grid-template-columns: minmax(0, 1fr) 96px; grid-template-rows: auto auto; column-gap: 16px; }
       .cf-header.has-hero .cf-hero { grid-row: 1; align-self: start; }
       .cf-header.has-hero .cf-title { grid-row: 1; align-self: center; }
       .cf-header.has-hero .cf-meta { grid-column: 1 / -1; grid-row: 2; }
+    }
+
+    /* Print: just the recipe, in the light palette, without the toolbar
+       buttons or "current step" highlight. */
+    @media print {
+      :host { position: static !important; inset: auto !important; }
+      :host([data-theme="dark"]) {
+        --cf-bg: #fbf1ea;
+        --cf-fg: #c23a1c;
+        --cf-muted: rgba(194, 58, 28, 0.7);
+        --cf-faint: rgba(194, 58, 28, 0.22);
+        --cf-tint: rgba(194, 58, 28, 0.06);
+        --cf-accent: #c23a1c;
+        --cf-ink: #3d1209;
+        --cf-strike: rgba(194, 58, 28, 0.5);
+      }
+      .cf-shell { position: static; overflow: visible; background: none; }
+      .cf-toolbar { position: static; background: none; backdrop-filter: none; padding: 0 0 12px; }
+      .cf-tools, .cf-jump, .cf-finish, .cf-progress { display: none !important; }
+      .cf-card { padding: 24px 0 0; gap: 32px; }
+      .cf-steps li.is-current { background: none; box-shadow: none; }
+      li, h2, h3 { break-inside: avoid; }
+      h2, h3 { break-after: avoid; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -2398,11 +2978,15 @@
       shape: state.shape,
       checkedIngredients: Array.from(state.checkedIngredients),
       doneSteps: Array.from(state.doneSteps),
-      scale: state.scale
+      scale: state.scale,
+      theme: state.theme,
+      factor: state.url === location.href ? state.factor : 1,
+      units: state.units,
+      keepAwake: state.keepAwake
     };
   }
 
-  window.__chefFito = { toggle, open, close, getState };
+  window.__chefFito = { toggle, open, close, getState, transformQuantities };
   // Clicking while the overlay is open closes it; otherwise open it.
   if (!wasOpen) open();
 })();
