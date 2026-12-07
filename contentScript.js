@@ -1384,43 +1384,6 @@
         ".OOOOOOOOOOOOOO."
       ]
     ],
-      [
-        "....OOOOOOOO....",
-        "..OOWWWWWWWWOO..",
-        ".OWWWWWWWWWWWSO.",
-        ".OWWWWWWWWWWWSO.",
-        ".OSWWWWWWWWWSSO.",
-        "..OSSWWWWWWSSO..",
-        "...ORRRRRRRRO...",
-        "...OsSSSSSSsO...",
-        "..OSSSOSSOSSSOY.",
-        "..OSSSOSSOSSSOY.",
-        "...OsSSSSSSsO.R.",
-        "....OsSMMSsO.OWO",
-        ".OOOOOOOOOOOOOO.",
-        "OSWRWWRWWRWWRWSO",
-        ".OPPPPPPPPPPPPO.",
-        ".OOOOOOOOOOOOOO."
-      ],
-      [
-        "....OOOOOOOO....",
-        "..OOWWWWWWWWOO..",
-        ".OWWWWWWWWWWWSO.",
-        ".OWWWWWWWWWWWSO.",
-        ".OSWWWWWWWWWSSO.",
-        "..OSSWWWWWWSSO..",
-        "...ORRRRRRRRO...",
-        "...OsSSSSSSsO...",
-        "..OSSSSSSSSSSO..",
-        "..OSSSOSSOSSSO.Y",
-        "...OsSSSSSSsO.RY",
-        "....OsSMMSsO.OWO",
-        ".OOOOOOOOOOOOOO.",
-        "OSWRWWRWWRWWRWSO",
-        ".OPPPPPPPPPPPPO.",
-        ".OOOOOOOOOOOOOO."
-      ]
-    ],
     waving: [
       [
         "...OOOOOOOO.....",
