@@ -69,6 +69,25 @@ test("Esc and the close button close it", async ({ page }) => {
   expect(await isOpen(page)).toBe(false);
 });
 
+test("the header chef plays animations, and stays still with reduced motion", async ({ page }) => {
+  const chefPixels = () => shadow(page, ".cf-brand .cf-sprite").evaluate((svg) => svg.innerHTML);
+  await openPage(page);
+  await toggleChefFito(page);
+  const seen = new Set([await chefPixels()]);
+  for (let i = 0; i < 4; i++) {
+    await page.waitForTimeout(400);
+    seen.add(await chefPixels());
+  }
+  expect(seen.size).toBeGreaterThan(1);
+  await toggleChefFito(page);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await toggleChefFito(page);
+  const still = await chefPixels();
+  await page.waitForTimeout(800);
+  expect(await chefPixels()).toBe(still);
+});
+
 test("ticks ingredients and steps, and keeps them when reopened", async ({ page }) => {
   await openPage(page);
   await toggleChefFito(page);
