@@ -11,7 +11,15 @@ Recipe sites are full of filler. Chef Fito:
 - **Reads the recipe** from the page using Schema.org data when available, or by finding common patterns (ingredients list, instructions, main image).
 - **Opens a full-screen overlay** with a warm cream background, tomato-red text and large type so you can read from a distance while cooking.
 - **Lets you tick off ingredients** and **tap steps to mark them done**; finished steps fade and the next one is highlighted, and your progress is kept if you close and reopen on the same page.
-- **Adjustable text size** (A− / A+), remembered between recipes.
+- **Settings menu** (⋮) with:
+  - **Light / dark theme**, following your system until you pick one.
+  - **Text size** (A− / A+).
+  - **Servings** (½×, 1×, 2×, 3×), which scales ingredient amounts, including fractions and ranges.
+  - **Units**: as written, metric, or US. Converts weights, volumes, pan sizes and oven temperatures.
+  - **Keep screen on** while the recipe is open.
+  - **Print or save as PDF**: just the recipe, always in the light palette.
+
+  Theme, text size, units and keep screen on are remembered between recipes.
 - **Runs entirely in your browser**—no data is sent to any server, and the extension only touches a page when you click it.
 
 Best results on sites that use standard recipe markup (Schema.org `Recipe` or `itemprop` attributes). On other sites it falls back to heuristics and may miss some content.
@@ -74,7 +82,7 @@ GitHub runs `npm test` on every push and pull request. To block merging when it 
 
 - **`tests/recipe-urls.txt`**: the recipe pages Chef Fito must handle, one URL per line, grouped by country (US, UK, FR, ES, IT, DE, BR, PT, MX, AU, JP, IN). Each page must give a title, at least two ingredients and at least one step.
 - **`tests/pages/`**: a saved copy of each of those pages (scripts, styles and media removed), so the same check runs offline. Copies don't update themselves: `npm run save-pages -- --all` saves every page again, `npm run save-pages -- marmiton` only the URLs containing "marmiton".
-- **`tests/overlay.spec.mjs`**: opening and closing (click, Esc, ×), ticking ingredients and steps, progress kept on reopen, text size remembered, focus kept in the overlay.
+- **`tests/overlay.spec.mjs`**: opening and closing (click, Esc, ×), ticking ingredients and steps, progress kept on reopen, the settings menu (theme, text size, servings, units, keep screen on, print), quantity scaling and conversion, focus kept in the overlay.
 - **`tests/extension.spec.mjs`**: the real extension loads in Chromium, the manifest points at real files, and permissions stay minimal.
 - **`tests/patterns.spec.mjs`**: small hand-written pages for each kind of recipe markup (JSON-LD, microdata, headings in EN/PT/ES/FR/IT/DE/JA).
 
@@ -84,7 +92,7 @@ To test another site, add its URL to `tests/recipe-urls.txt` and run `npm run sa
 
 All processing happens in the tab. The extension does not send recipe data or any other information to external servers, and it loads no remote fonts or scripts (the Inter typeface ships with the extension).
 
-Permissions: `activeTab` + `scripting` let it run only on the tab you click it on (no access to your other browsing), and `storage` remembers your text size.
+Permissions: `activeTab` + `scripting` let it run only on the tab you click it on (no access to your other browsing), and `storage` remembers your settings (theme, text size, units, keep screen on).
 
 ## License
 
