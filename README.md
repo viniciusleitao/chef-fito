@@ -11,7 +11,7 @@ Recipe sites are full of filler. Chef Fito:
 - **Reads the recipe** from the page using Schema.org data when available, or by finding common patterns (ingredients list, instructions, main image).
 - **Opens a full-screen overlay** with a warm cream background, tomato-red text and large type so you can read from a distance while cooking.
 - **Lets you tick off ingredients** and **tap steps to mark them done**; finished steps fade and the next one is highlighted, and your progress is kept if you close and reopen on the same page.
-- **Settings menu** (⋮) with:
+- **Settings menu** (the sliders button) with:
   - **Light / dark theme**, following your system until you pick one.
   - **Text size** (A− / A+).
   - **Servings** (½×, 1×, 2×, 3×), which scales ingredient amounts, including fractions and ranges.

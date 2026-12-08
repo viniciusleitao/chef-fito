@@ -1174,18 +1174,16 @@
     "X...X...."
   ];
 
-  // Settings menu: three stacked pixel dots.
+  // Settings menu: two sliders, on the same 7x7 grid and 1-pixel stroke
+  // as the close cross so the two buttons carry the same weight.
   const PIXEL_MENU = [
-    "XX",
-    "XX",
-    "..",
-    "..",
-    "XX",
-    "XX",
-    "..",
-    "..",
-    "XX",
-    "XX"
+    "....X..",
+    "XXXXXXX",
+    "....X..",
+    ".......",
+    ".X.....",
+    "XXXXXXX",
+    ".X....."
   ];
 
   const PIXEL_CLOSE = [
@@ -2582,7 +2580,7 @@
     .cf-tool:hover:not([disabled]) { background: var(--cf-faint); }
     .cf-tool[disabled] { opacity: 0.35; cursor: default; }
     .cf-close svg { width: 14px; height: 14px; }
-    .cf-menu-button svg { width: 4px; height: 20px; }
+    .cf-menu-button svg { width: 14px; height: 14px; }
     .cf-menu-button[aria-expanded="true"] { background: var(--cf-faint); }
 
     .cf-menu-wrap { position: relative; }
