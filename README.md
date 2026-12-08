@@ -10,7 +10,8 @@ Recipe sites are full of filler. Chef Fito:
 
 - **Reads the recipe** from the page using Schema.org data when available, or by finding common patterns (ingredients list, instructions, main image).
 - **Opens a full-screen overlay** with a warm cream background, tomato-red text and large type so you can read from a distance while cooking.
-- **Lets you tick off ingredients** and **tap steps to mark them done**; finished steps fade and the next one is highlighted, and your progress is kept if you close and reopen on the same page.
+- **Lets you tick off ingredients**; steps you finish in cooking mode fade in the method and the next one is highlighted, and your progress is kept if you close and reopen on the same page.
+- **Start cooking** walks through the method one step at a time, with the ingredients each step uses beside it to tick off. Move with the arrows or ← → keys, and start a timer from any step that names a time. **‹ recipe** or Esc takes you back to the full recipe.
 - **Settings menu** (the sliders button) with:
   - **Light / dark theme**, following your system until you pick one.
   - **Text size** (A− / A+).
@@ -82,7 +83,8 @@ GitHub runs `npm test` on every push and pull request. To block merging when it 
 
 - **`tests/recipe-urls.txt`**: the recipe pages Chef Fito must handle, one URL per line, grouped by country (US, UK, FR, ES, IT, DE, BR, PT, MX, AU, JP, IN). Each page must give a title, at least two ingredients and at least one step.
 - **`tests/pages/`**: a saved copy of each of those pages (scripts, styles and media removed), so the same check runs offline. Copies don't update themselves: `npm run save-pages -- --all` saves every page again, `npm run save-pages -- marmiton` only the URLs containing "marmiton".
-- **`tests/overlay.spec.mjs`**: opening and closing (click, Esc, ×), ticking ingredients and steps, progress kept on reopen, the settings menu (theme, text size, servings, units, keep screen on, print), quantity scaling and conversion, focus kept in the overlay.
+- **`tests/overlay.spec.mjs`**: opening and closing (click, Esc, ×), ticking ingredients, cooking progress in the method, progress kept on reopen, the settings menu (theme, text size, servings, units, keep screen on, print), quantity scaling and conversion, focus kept in the overlay.
+- **`tests/cooking.spec.mjs`**: cooking mode: matching each step to its ingredients, stepping through, steps that keep their place, and the timer.
 - **`tests/extension.spec.mjs`**: the real extension loads in Chromium, the manifest points at real files, and permissions stay minimal.
 - **`tests/patterns.spec.mjs`**: small hand-written pages for each kind of recipe markup (JSON-LD, microdata, headings in EN/PT/ES/FR/IT/DE/JA).
 
