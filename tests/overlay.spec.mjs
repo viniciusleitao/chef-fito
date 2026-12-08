@@ -89,14 +89,21 @@ test("the header chef plays animations, and stays still with reduced motion", as
   expect(await chefPixels()).toBe(still);
 });
 
-test("ticks ingredients and steps, and keeps them when reopened", async ({ page }) => {
+test("ticks ingredients, shows cooking progress in the method, and keeps both when reopened", async ({ page }) => {
   await openPage(page);
   await toggleChefFito(page);
   await shadow(page, ".cf-ingredient").nth(1).click();
   await expect(shadow(page, "[data-progress='ingredients']")).toHaveText("1/4");
 
+  // The method has no counter, and clicking a step does nothing: steps are
+  // finished in cooking mode.
+  await expect(shadow(page, "[data-progress='steps']")).toHaveCount(0);
   await shadow(page, ".cf-steps li").first().click();
-  await expect(shadow(page, "[data-progress='steps']")).toHaveText("1/3");
+  await expect(shadow(page, ".cf-steps li").first()).not.toHaveClass(/is-done/);
+  await shadow(page, ".cf-start").click();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(shadow(page, ".cf-steps li").first()).toHaveClass(/is-done/);
   await expect(shadow(page, ".cf-steps li").nth(1)).toHaveClass(/is-current/);
 
   await toggleChefFito(page); // close

@@ -35,6 +35,12 @@
     factor: carried?.factor ?? 1,
     units: carried?.units ?? "original",
     keepAwake: carried?.keepAwake ?? false,
+    // Cooking mode: one step at a time.
+    cooking: false,
+    cookStep: 0,
+    cook: null,
+    timer: null,
+    audio: null,
     wakeLock: null,
     previousFocus: null,
     previousHtmlOverflow: "",
@@ -1097,7 +1103,7 @@
       else if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
       else el.setAttribute(key, value === true ? "" : value);
     }
-    for (const child of children.flat()) {
+    for (const child of children.flat(Infinity)) {
       if (child == null || child === false) continue;
       el.append(child instanceof Node ? child : String(child));
     }
@@ -1184,6 +1190,21 @@
     ".X.....",
     "XXXXXXX",
     ".X....."
+  ];
+
+  // Arrows for cooking mode, and the timer's clock.
+  const PIXEL_LEFT = ["...X", "..X.", ".X..", "X...", ".X..", "..X.", "...X"];
+  const PIXEL_RIGHT = PIXEL_LEFT.map((row) => [...row].reverse().join(""));
+  const PIXEL_UP = ["...X...", "..X.X..", ".X...X.", "X.....X"];
+  const PIXEL_DOWN = [...PIXEL_UP].reverse();
+  const PIXEL_CLOCK = [
+    "..XXX..",
+    ".X...X.",
+    "X..X..X",
+    "X..XX.X",
+    "X.....X",
+    ".X...X.",
+    "..XXX.."
   ];
 
   const PIXEL_CLOSE = [
@@ -1888,6 +1909,7 @@
       state.url = location.href;
       state.shape = shape;
       state.recipe = recipe;
+      state.cook = null;
     }
 
     const root = document.createElement(ROOT_TAG);
@@ -1932,7 +1954,9 @@
   function close() {
     if (!state.active) return;
     state.active = false;
+    state.cooking = false;
     stopChefAnimation();
+    stopTimer();
 
     window.removeEventListener("keydown", onKeyDown, true);
     document.removeEventListener("visibilitychange", onVisibilityChange);
@@ -1959,17 +1983,31 @@
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      // Escape closes the menu first, then the overlay.
+      // Escape closes the menu first, then cooking mode, then the overlay.
       if (isMenuOpen()) closeMenu();
+      else if (state.cooking) exitCook();
       else close();
       return;
+    }
+
+    // Arrow keys move between steps in cooking mode.
+    if (state.cooking && !isMenuOpen() && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
+      const back = event.key === "ArrowLeft" || event.key === "ArrowUp";
+      if (forward || back) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (forward) cookNext();
+        else cookPrev();
+        return;
+      }
     }
 
     // Keep keyboard focus inside the overlay.
     if (event.key === "Tab") {
       const focusables = Array.from(
         state.shadow.querySelectorAll("button:not([disabled]), input, [tabindex='0']")
-      ).filter((el) => el.getClientRects().length > 0); // skips the closed menu
+      ).filter((el) => el.getClientRects().length > 0 && !el.closest("[inert]")); // skips the closed menu and hidden steps
       if (!focusables.length) return;
       const index = focusables.indexOf(state.shadow.activeElement);
       const last = focusables.length - 1;
@@ -2026,6 +2064,21 @@
       h(
         "div",
         { class: "cf-brand" },
+        // In cooking mode the brand gives way to a way back to the recipe,
+        // on the left like a back button, away from the close cross.
+        h(
+          "button",
+          { class: "cf-tool cf-back", "aria-label": "Back to the recipe", title: "Back to the recipe (Esc)", onclick: () => exitCook() },
+          pixelGlyph(PIXEL_LEFT, "cf-arrow-x"),
+          h("span", { text: "Recipe" })
+        ),
+        // The recipe and the site it's from, under the way back.
+        h(
+          "div",
+          { class: "cf-cook-title" },
+          h("span", { class: "cf-cook-name", text: recipe.title || "" }),
+          h("span", { class: "cf-cook-site", text: location.hostname.replace(/^www\./, "") })
+        ),
         chefSprite("cf-brand-chef"),
         h(
           "div",
@@ -2042,6 +2095,12 @@
       h(
         "div",
         { class: "cf-tools" },
+        h(
+          "button",
+          { class: "cf-tool cf-timer-pill", hidden: true, onclick: onTimerPill },
+          pixelGlyph(PIXEL_CLOCK),
+          h("span")
+        ),
         h(
           "div",
           { class: "cf-menu-wrap" },
@@ -2171,6 +2230,14 @@
               )
             )
           )
+        : null,
+      hasSteps
+        ? h(
+            "button",
+            { class: "cf-start", onclick: () => enterCook() },
+            h("span", { class: "cf-start-label", text: "Start cooking" }),
+            pixelGlyph(PIXEL_RIGHT, "cf-arrow-x")
+          )
         : null
     );
 
@@ -2212,7 +2279,8 @@
       "div",
       { class: "cf-shell", tabindex: "-1" },
       toolbar,
-      h("div", { class: "cf-card" }, header, main, finish)
+      h("div", { class: "cf-card" }, header, main, finish),
+      h("div", { class: "cf-cook", tabindex: "-1", role: "region", "aria-label": "Cooking mode" })
     );
   }
 
@@ -2329,38 +2397,48 @@
       {},
       items.map((text, i) => {
         const index = startIndex + i;
-        const checked = state.checkedIngredients.has(index);
         return h(
           "li",
-          { class: checked ? "is-done" : null },
-          h(
-            "label",
-            { class: "cf-ingredient" },
-            h("input", {
-              type: "checkbox",
-              checked,
-              onchange: (e) => {
-                if (e.currentTarget.checked) state.checkedIngredients.add(index);
-                else state.checkedIngredients.delete(index);
-                e.currentTarget.closest("li").classList.toggle("is-done", e.currentTarget.checked);
-                updateProgress();
-              }
-            }),
-            h("span", { class: "cf-check", "aria-hidden": "true" }, pixelGlyph(PIXEL_CHECK)),
-            h("span", { class: "cf-ingredient-text", "data-src": text, "data-q": "ing", text })
-          )
+          { class: state.checkedIngredients.has(index) ? "is-done" : null, "data-ing": String(index) },
+          ingredientCheck(index, text)
         );
       })
     );
   }
 
+  // One tickable ingredient. The same ingredient can be on screen twice (the
+  // list and cooking mode); every copy sits in an element with data-ing.
+  function ingredientCheck(index, text) {
+    return h(
+      "label",
+      { class: "cf-ingredient" },
+      h("input", {
+        type: "checkbox",
+        checked: state.checkedIngredients.has(index),
+        onchange: (e) => setIngredient(index, e.currentTarget.checked)
+      }),
+      h("span", { class: "cf-check", "aria-hidden": "true" }, pixelGlyph(PIXEL_CHECK)),
+      h("span", { class: "cf-ingredient-text", "data-src": text, "data-q": "ing", text })
+    );
+  }
+
+  function setIngredient(index, checked) {
+    if (checked) state.checkedIngredients.add(index);
+    else state.checkedIngredients.delete(index);
+    state.shadow?.querySelectorAll(`[data-ing="${index}"]`).forEach((row) => {
+      row.classList.toggle("is-done", checked);
+      const input = row.querySelector("input");
+      if (input) input.checked = checked;
+    });
+    updateProgress();
+  }
+
   function renderSteps(groups, startIndex) {
-    const total = groups.reduce((n, g) => n + g.steps.length, 0);
     const headingId = `cf-steps-${startIndex}`;
     const section = h(
       "section",
       { class: "cf-steps", "aria-labelledby": headingId },
-      h("h2", { id: headingId }, "Method", progressBadge("steps", startIndex, total))
+      h("h2", { id: headingId }, "Method")
     );
 
     if (!groups.length) {
@@ -2375,34 +2453,16 @@
         h(
           "ol",
           {},
+          // Steps are finished in cooking mode; here they only show it.
           group.steps.map((text) => {
             const index = stepIndex++;
-            const li = h("li", {
+            return h("li", {
               class: state.doneSteps.has(index) ? "is-done" : null,
-              tabindex: "0",
-              role: "button",
-              "aria-pressed": String(state.doneSteps.has(index)),
               "data-index": String(index),
               "data-src": text,
               "data-q": "step",
               text
             });
-            const toggleStep = () => {
-              const done = !state.doneSteps.has(index);
-              if (done) state.doneSteps.add(index);
-              else state.doneSteps.delete(index);
-              li.classList.toggle("is-done", done);
-              li.setAttribute("aria-pressed", String(done));
-              updateProgress();
-            };
-            li.addEventListener("click", toggleStep);
-            li.addEventListener("keydown", (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                toggleStep();
-              }
-            });
-            return li;
           })
         )
       );
@@ -2435,11 +2495,444 @@
       }
     });
 
+    const steps = Array.from(state.shadow.querySelectorAll(".cf-steps li[data-index]"));
     const finish = state.shadow.querySelector(".cf-finish");
-    if (finish) {
-      const steps = Array.from(state.shadow.querySelectorAll(".cf-steps li[data-index]"));
-      finish.hidden = !steps.every((li) => state.doneSteps.has(Number(li.dataset.index)));
+    if (finish) finish.hidden = !steps.every((li) => state.doneSteps.has(Number(li.dataset.index)));
+
+    // Once cooking has started, the button picks up where you left off.
+    const start = state.shadow.querySelector(".cf-start-label");
+    if (start) {
+      const next = steps.findIndex((li) => !state.doneSteps.has(Number(li.dataset.index)));
+      const started = steps.some((li) => state.doneSteps.has(Number(li.dataset.index)));
+      start.textContent = started && next >= 0 ? `Continue cooking: step ${next + 1}` : "Start cooking";
     }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Cooking mode: one step at a time                                    */
+  /* ------------------------------------------------------------------ */
+
+  // Words that say how much, or how something is prepared, rather than what
+  // it is. Ingredients are matched to steps on the words that are left.
+  const NOT_INGREDIENT = new Set(
+    `a an the and or of for to with without into in on at by as from plus extra about approx
+    large small medium big fresh freshly finely roughly thinly coarsely chopped diced sliced minced grated
+    ground crushed peeled melted softened beaten whole halved quartered cut cubed cooked uncooked raw
+    piece pieces room temperature taste optional divided packed heaped heaping level good quality cold warm hot
+    dry dried frozen tinned canned drained rinsed trimmed shredded toasted lightly well some more needed serve serving
+    cup cups tbsp tbsps tsp tsps tablespoon tablespoons teaspoon teaspoons gram grams ounce ounces pound pounds
+    lb lbs pinch handful dash can cans tin tins clove cloves slice slices sprig sprigs bunch stick sticks pack packet
+    ml cl dl kg litre litres liter liters
+    de da do das dos del la las los el le les un une des du au aux et ou con com sem para per di della delle dello degli
+    il lo gli em en al ao und oder mit fur zum zur der die das ein eine einer
+    picado picada picados picadas cortado cortada cortados fatiado fatiada ralado ralada moido moida pequeno pequena
+    grande grandes medio media fresco fresca frescos colher colheres xicara xicaras gosto cucharada cucharadas
+    cucharadita cucharaditas taza tazas cucchiaio cucchiai cucchiaino cucchiaini cuillere cuilleres soupe gros grosse
+    petit petite hache hachee frais fraiche etwas prise`
+      .split(/\s+/)
+      .filter(Boolean)
+  );
+
+  // Lower case, without accents, and without a plural or final "e", so that
+  // "eggs" finds "egg" and "olives" finds "olive".
+  function ingredientWords(text) {
+    const words = text
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .match(/\p{L}+/gu) || [];
+    return words
+      .filter((w) => w.length >= 3 && !NOT_INGREDIENT.has(w))
+      .map((w) => (w.length > 3 ? w.replace(/(?:es|s|e)$/, "") : w));
+  }
+
+  // The words that name an ingredient: what's left once amounts, notes in
+  // brackets and anything after a comma ("butter, melted") are gone.
+  function ingredientKeys(text) {
+    const name = text.replace(/\([^)]*\)/g, " ").split(/[,;]|\s[-–]\s/)[0];
+    const keys = ingredientWords(name);
+    return uniq(keys.length ? keys : ingredientWords(text));
+  }
+
+  // The ingredients a step mentions. When two match on the same word, the
+  // closer match wins: "crack in the eggs" is the eggs, not the egg yolks.
+  function matchStep(stepText, candidates) {
+    const words = new Set(ingredientWords(stepText));
+    const hits = [];
+    for (const item of candidates) {
+      const matched = item.keys.filter((k) => words.has(k));
+      if (matched.length) hits.push({ item, matched, score: matched.length / item.keys.length });
+    }
+    return hits
+      .filter((hit) => !hits.some((other) => other.score > hit.score && hit.matched.every((k) => other.matched.includes(k))))
+      .map((hit) => hit.item);
+  }
+
+  // How long a step says to wait, in minutes ("simmer for 10-15 minutes"
+  // gives 10, so you check early). 0 when it names no time.
+  const DURATION_RE =
+    /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|to|a|or|ou|o|bis)\s*\d+(?:[.,]\d+)?)?\s*(hours?|hrs?|horas?|ore|heures?|stunden?|minutes?|mins?|minutos?|minuti|minuten)(?!\p{L})/iu;
+
+  function stepMinutes(text) {
+    const m = text.match(DURATION_RE);
+    if (!m) return 0;
+    const minutes = parseFloat(m[1].replace(",", ".")) * (/^(h|ore|stund)/i.test(m[2]) ? 60 : 1);
+    return minutes > 0 && minutes <= 24 * 60 ? minutes : 0;
+  }
+
+  function minutesLabel(minutes) {
+    if (minutes < 60) return `${Math.round(minutes * 10) / 10} min`;
+    const hours = Math.floor(minutes / 60);
+    const rest = Math.round(minutes % 60);
+    return rest ? `${hours} h ${rest} min` : `${hours} h`;
+  }
+
+  // Steps in one list (across method sections), each with the ingredients
+  // it uses. When sections of both lists share a name ("For the sauce"),
+  // a step only looks at its own section's ingredients.
+  function cookData() {
+    if (state.cook) return state.cook;
+    const recipe = state.recipe;
+    let n = 0;
+    const groups = recipe.ingredientGroups.map((g) => ({
+      name: g.name,
+      items: g.items.map((text) => ({ index: n++, text, keys: ingredientKeys(text) }))
+    }));
+    const all = groups.flatMap((g) => g.items);
+    const key = (name) => (name || "").toLowerCase().replace(/\s+/g, " ").trim();
+    const steps = [];
+    for (const g of recipe.stepGroups) {
+      const own = g.name ? groups.find((ig) => ig.name && key(ig.name) === key(g.name)) : null;
+      for (const text of g.steps) {
+        steps.push({
+          index: steps.length,
+          text,
+          group: recipe.stepGroups.length > 1 ? g.name : null,
+          ingredients: matchStep(text, own ? own.items : all),
+          minutes: stepMinutes(text)
+        });
+      }
+    }
+    state.cook = { groups, steps };
+    return state.cook;
+  }
+
+  function enterCook(step) {
+    if (!state.shadow) return;
+    const { steps } = cookData();
+    if (!steps.length) return;
+    closeMenu(false);
+    state.cooking = true;
+    state.cookStep = step ?? Math.max(0, steps.findIndex((s) => !state.doneSteps.has(s.index)));
+    state.shadow.querySelector(".cf-shell").classList.add("is-cooking");
+    renderCook();
+    state.shadow.querySelector(".cf-cook").focus({ preventScroll: true });
+  }
+
+  function exitCook() {
+    if (!state.cooking || !state.shadow) return;
+    closeMenu(false);
+    state.cooking = false;
+    state.shadow.querySelector(".cf-shell").classList.remove("is-cooking");
+    state.shadow.querySelector(".cf-cook").replaceChildren();
+    // Steps finished in cooking mode show as done in the method list.
+    state.shadow.querySelectorAll(".cf-steps li[data-index]").forEach((li) => {
+      li.classList.toggle("is-done", state.doneSteps.has(Number(li.dataset.index)));
+    });
+    updateProgress();
+    state.shadow.querySelector(".cf-start")?.focus({ preventScroll: true });
+  }
+
+  // Next finishes the step you're on; previous takes you back to redo one.
+  function cookNext() {
+    const { steps } = cookData();
+    if (state.cookStep >= steps.length) return;
+    state.doneSteps.add(state.cookStep);
+    state.cookStep += 1;
+    renderCook();
+  }
+
+  function cookPrev() {
+    if (state.cookStep <= 0) return;
+    state.cookStep -= 1;
+    state.doneSteps.delete(state.cookStep);
+    renderCook();
+  }
+
+  function cookJump(index) {
+    state.cookStep = index;
+    renderCook();
+  }
+
+  // Every step is laid out in the same spot, one on top of the other, so
+  // the box is as tall as the longest step and nothing moves from one step
+  // to the next. Moving on just changes which one shows (see updateCook).
+  function renderCook() {
+    const view = state.shadow?.querySelector(".cf-cook");
+    if (!view) return;
+    const { steps } = cookData();
+    const i = state.cookStep;
+    const finished = i >= steps.length;
+
+    if (finished || !view.querySelector(".cf-cook-stack")) {
+      // Keep keyboard focus on the same control (previous, back...) when
+      // switching between the steps and the "all done" screen.
+      const active = state.shadow.activeElement;
+      const focusKey = view.contains(active) ? active.closest("[data-key]")?.dataset.key || "" : null;
+      view.replaceChildren(...(finished ? [cookFinished()] : cookCard(steps)));
+      applyQuantities();
+      if (!finished) updateCook(view, steps, i);
+      if (focusKey !== null) {
+        const again = focusKey && view.querySelector(`[data-key="${focusKey}"]:not([disabled])`);
+        (again || view).focus({ preventScroll: true });
+      }
+    } else {
+      updateCook(view, steps, i);
+    }
+    updateTimers();
+  }
+
+  const stepLabel = (step, total) => [step.group, `Step ${step.index + 1} of ${total}`].filter(Boolean).join(" · ");
+
+  function cookText(step) {
+    return h("p", { class: "cf-cook-text", "data-src": step.text, "data-q": "step", text: step.text });
+  }
+
+  function cookIngredient(item, extraClass) {
+    const classes = ["cf-cook-ing", extraClass, state.checkedIngredients.has(item.index) ? "is-done" : null];
+    return h("div", { class: classes.filter(Boolean).join(" "), "data-ing": String(item.index) }, ingredientCheck(item.index, item.text));
+  }
+
+  function navButton(dir, text) {
+    const forward = dir > 0;
+    return h(
+      "button",
+      { class: forward ? "cf-cook-nav is-next" : "cf-cook-nav", "data-key": forward ? "next" : "prev", title: text, onclick: forward ? cookNext : cookPrev },
+      forward ? null : pixelGlyph(PIXEL_LEFT, "cf-arrow-x"),
+      h("span", { text }),
+      forward ? pixelGlyph(PIXEL_RIGHT, "cf-arrow-x") : null
+    );
+  }
+
+  // A thin progress line, the steps, and a bar of previous / x of n / next.
+  function cookCard(steps) {
+    return [
+      h("div", { class: "cf-cook-line", "aria-hidden": "true" }, h("span")),
+      h("div", { class: "cf-cook-scroll" }, h("div", { class: "cf-cook-card" }, h("div", { class: "cf-cook-stack" }, steps.map((step) => cookSlide(step, steps))))),
+      h(
+        "div",
+        { class: "cf-cook-bar" },
+        navButton(-1, "Previous"),
+        h("span", { class: "cf-cook-count", "aria-live": "polite" }),
+        navButton(1, "Next")
+      )
+    ];
+  }
+
+  // One step, with the ingredients it uses beside it.
+  function cookSlide(step, steps) {
+    const need = step.ingredients.length
+      ? h(
+          "div",
+          { class: "cf-cook-need" },
+          h("p", { class: "cf-cook-label", text: "You'll need" }),
+          h("div", { class: "cf-cook-need-list" }, step.ingredients.map((item) => cookIngredient(item)))
+        )
+      : null;
+    return h(
+      "section",
+      { class: "cf-cook-slide", "aria-label": `Step ${step.index + 1}` },
+      h("p", { class: "cf-cook-label", text: stepLabel(step, steps.length) }),
+      h(
+        "div",
+        { class: need ? "cf-cook-beside" : "cf-cook-beside is-alone" },
+        h("div", { class: "cf-cook-beside-step" }, cookText(step), timerButton(step)),
+        need
+      )
+    );
+  }
+
+  // Shows step i. Steps before it wait to the left and steps after it to the
+  // right, so the old one slides out and the new one in the way you're going.
+  function updateCook(view, steps, i) {
+    view.querySelectorAll(".cf-cook-slide").forEach((slide, j) => {
+      slide.classList.toggle("is-current", j === i);
+      slide.classList.toggle("is-before", j < i);
+      slide.classList.toggle("is-after", j > i);
+      slide.inert = j !== i;
+    });
+    // Set through the CSSOM: a style attribute can be blocked by page CSP.
+    view.querySelector(".cf-cook-line span").style.width = `${((i + 1) / steps.length) * 100}%`;
+    view.querySelector(".cf-cook-count").textContent = `${i + 1} / ${steps.length}`;
+    view.querySelector("[data-key='prev']").disabled = i === 0;
+    const label = i === steps.length - 1 ? "Finish" : "Next";
+    const next = view.querySelector("[data-key='next']");
+    next.title = label;
+    next.querySelector("span").textContent = label;
+    view.querySelector(".cf-cook-scroll").scrollTo(0, 0);
+  }
+
+  function cookFinished() {
+    return h(
+      "div",
+      { class: "cf-cook-done", role: "status" },
+      chefSprite("cf-sprite-large"),
+      h("p", { class: "cf-cook-done-title", text: "All done. Enjoy!" }),
+      h(
+        "div",
+        { class: "cf-cook-done-actions" },
+        h("button", { class: "cf-cook-nav", "data-key": "prev", onclick: cookPrev }, pixelGlyph(PIXEL_LEFT, "cf-arrow-x"), h("span", { text: "Last step" })),
+        h("button", { class: "cf-cook-nav is-next", "data-key": "back", onclick: () => exitCook(), text: "Back to the recipe" })
+      )
+    );
+  }
+
+  /* Timer: one at a time, started from a step that names a time. While it
+     runs, the step shows the time left with pause, restart and stop. It
+     keeps running when you move on, shown in the toolbar, and beeps at the
+     end. */
+
+  function timerButton(step) {
+    if (!step.minutes) return null;
+    const start = () => startTimer(step.index, step.minutes, "pause");
+    const control = (action, text, onclick) =>
+      h("button", { class: "cf-timer-btn", "data-timer-action": action, "data-key": `timer-${action}`, hidden: true, onclick }, text);
+    return h(
+      "div",
+      { class: "cf-timer", "data-timer-step": String(step.index), role: "group", "aria-label": "Timer" },
+      h(
+        "button",
+        { class: "cf-timer-start", "data-timer-action": "start", "data-key": "timer-start", onclick: start },
+        pixelGlyph(PIXEL_CLOCK),
+        h("span", { text: `Start ${minutesLabel(step.minutes)} timer` })
+      ),
+      h("span", { class: "cf-timer-clock", role: "timer", hidden: true }, pixelGlyph(PIXEL_CLOCK), h("span")),
+      control("pause", "Pause", () => pauseTimer()),
+      control("restart", "Restart", () => startTimer(step.index, step.minutes, "restart")),
+      control("stop", "Stop", () => stopTimer("start"))
+    );
+  }
+
+  // `focus` names the control to keep keyboard focus on, since the button
+  // that was pressed may now be hidden.
+  function startTimer(step, minutes, focus) {
+    stopTimer();
+    try {
+      state.audio = state.audio || new AudioContext();
+      state.audio.resume?.();
+    } catch {}
+    state.timer = { step, total: Math.round(minutes * 60), end: Date.now() + minutes * 60000, left: null, up: false, id: setInterval(tickTimer, 250) };
+    updateTimers(focus);
+  }
+
+  // Pauses, or resumes a paused timer.
+  function pauseTimer() {
+    const timer = state.timer;
+    if (!timer || timer.up) return;
+    if (timer.left == null) timer.left = Math.max(0, timer.end - Date.now());
+    else {
+      timer.end = Date.now() + timer.left;
+      timer.left = null;
+    }
+    updateTimers();
+  }
+
+  function stopTimer(focus) {
+    if (state.timer) clearInterval(state.timer.id);
+    const step = state.timer?.step;
+    state.timer = null;
+    updateTimers(focus, step);
+  }
+
+  function timerLeft() {
+    const timer = state.timer;
+    if (!timer) return 0;
+    const ms = timer.left != null ? timer.left : timer.end - Date.now();
+    return Math.max(0, Math.ceil(ms / 1000));
+  }
+
+  function tickTimer() {
+    const timer = state.timer;
+    if (!timer || timer.left != null) return;
+    if (!timer.up && timerLeft() === 0) {
+      timer.up = true;
+      beep();
+    }
+    updateTimers();
+  }
+
+  // Keeps as many digits as the timer started with ("10:00" counts down
+  // through "09:59"), so the clock never changes width as it runs.
+  function formatClock(seconds, total = seconds) {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = String(seconds % 60).padStart(2, "0");
+    if (total >= 3600) return `${hours}:${String(minutes).padStart(2, "0")}:${secs}`;
+    return `${String(minutes).padStart(String(Math.floor(total / 60)).length, "0")}:${secs}`;
+  }
+
+  function updateTimers(focus, focusStep = state.timer?.step) {
+    if (!state.shadow) return;
+    const timer = state.timer;
+    const paused = !!timer && timer.left != null;
+    const up = !!timer && timer.up;
+    const left = timer ? formatClock(timerLeft(), timer.total) : "";
+
+    state.shadow.querySelectorAll(".cf-timer[data-timer-step]").forEach((box) => {
+      const mine = !!timer && timer.step === Number(box.dataset.timerStep);
+      box.classList.toggle("is-running", mine && !paused && !up);
+      box.classList.toggle("is-paused", mine && paused);
+      box.classList.toggle("is-up", mine && up);
+      const part = (action) => box.querySelector(`[data-timer-action="${action}"]`);
+      part("start").hidden = mine;
+      const clock = box.querySelector(".cf-timer-clock");
+      clock.hidden = !mine;
+      if (mine) clock.lastChild.textContent = up ? "Time's up" : paused ? `${left} · paused` : left;
+      part("pause").hidden = !mine || up;
+      part("pause").textContent = paused ? "Resume" : "Pause";
+      part("restart").hidden = !mine;
+      part("stop").hidden = !mine;
+      part("stop").textContent = up ? "Dismiss" : "Stop";
+      if (focus && Number(box.dataset.timerStep) === focusStep && !box.closest("[inert]")) {
+        part(focus)?.focus({ preventScroll: true });
+      }
+    });
+
+    const pill = state.shadow.querySelector(".cf-timer-pill");
+    if (!pill) return;
+    pill.hidden = !timer;
+    if (!timer) return;
+    pill.classList.toggle("is-up", up);
+    pill.classList.toggle("is-paused", paused);
+    pill.lastChild.textContent = up ? "Time's up" : paused ? `${left} paused` : left;
+    pill.title = up ? "Dismiss the timer" : `Timer for step ${timer.step + 1}`;
+  }
+
+  function onTimerPill() {
+    const timer = state.timer;
+    if (!timer) return;
+    if (timer.up) stopTimer();
+    else if (!state.cooking) enterCook(timer.step);
+    else cookJump(timer.step);
+  }
+
+  function beep() {
+    const ctx = state.audio;
+    if (!ctx) return;
+    try {
+      [0, 0.4, 0.8].forEach((at) => {
+        const t = ctx.currentTime + at;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.32);
+      });
+    } catch {}
   }
 
   /* ------------------------------------------------------------------ */
@@ -2471,6 +2964,8 @@
       --cf-current: rgba(194, 58, 28, 0.08);
       --cf-shadow: rgba(61, 18, 9, 0.18);
       --cf-font: "Chef Fito Inter", "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      /* Controls (timer, step buttons, menu): the system's monospaced face. */
+      --cf-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     }
 
     /* Dark kitchen: the sprite's brown outline becomes the background,
@@ -2871,12 +3366,10 @@
       padding: 18px 12px 18px 3em;
       margin: 0 -12px;
       border-radius: 0;
-      cursor: pointer;
       color: var(--cf-ink);
       transition: background 0.12s ease, color 0.12s ease;
     }
     .cf-steps li + li { border-top: 1px solid var(--cf-faint); }
-    .cf-steps li:hover { background: var(--cf-tint); }
     .cf-steps li::before {
       content: counter(cf-step) ".";
       position: absolute;
@@ -2923,6 +3416,251 @@
       .cf-main { grid-template-columns: minmax(0, 1fr); gap: 48px; }
     }
 
+    /* Start cooking: under the title and times. */
+    .cf-start {
+      font: inherit;
+      font-size: calc(17px * var(--cf-scale));
+      font-weight: 500;
+      text-transform: lowercase;
+      color: var(--cf-bg);
+      background: var(--cf-fg);
+      border: 0;
+      border-radius: 0;
+      min-height: 48px;
+      padding: 0 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      align-self: flex-start;
+      cursor: pointer;
+      box-shadow: 4px 4px 0 var(--cf-shadow);
+    }
+    .cf-start:hover { opacity: 0.92; }
+    .cf-header.has-hero { grid-template-rows: 1fr auto auto auto 1fr; }
+    .cf-header.has-hero .cf-start { grid-column: 1; grid-row: 4; justify-self: start; margin-top: 32px; }
+
+    /* Arrows: 2px per pixel. */
+    .cf-arrow-x { width: 8px; height: 14px; flex-shrink: 0; }
+    .cf-arrow-y { width: 14px; height: 8px; flex-shrink: 0; }
+
+    /* Cooking mode: the toolbar trades the brand for a way back. */
+    .cf-tool.cf-back {
+      display: none;
+      gap: 10px;
+      padding: 0 14px 0 10px;
+      border-color: var(--cf-faint);
+      text-transform: lowercase;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+    .cf-cook-title {
+      display: none;
+      flex-direction: column;
+      min-width: 0;
+      line-height: 1.2;
+    }
+    .cf-cook-name, .cf-cook-site { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cf-cook-name { font-size: 15px; color: var(--cf-ink); text-transform: lowercase; }
+    .cf-cook-site { font-size: 13px; font-weight: 500; color: var(--cf-muted); }
+    .is-cooking .cf-tool.cf-back { display: inline-flex; align-items: center; }
+    .is-cooking .cf-cook-title { display: flex; }
+    .is-cooking .cf-brand-chef, .is-cooking .cf-brand-text { display: none; }
+
+    .cf-tool.cf-timer-pill { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; border-color: var(--cf-fg); font-variant-numeric: tabular-nums; }
+    .cf-tool.cf-timer-pill[hidden] { display: none; }
+    .cf-timer-pill svg, .cf-timer svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .cf-timer-pill.is-up, .cf-timer.is-up .cf-timer-clock { animation: cf-blink 1s steps(2, start) infinite; }
+    @keyframes cf-blink { 50% { opacity: 0.45; } }
+
+    .cf-cook { display: none; outline: none; }
+    .cf-shell.is-cooking { display: flex; flex-direction: column; overflow: hidden; }
+    .cf-shell.is-cooking > .cf-card { display: none; }
+    .cf-shell.is-cooking > .cf-cook { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+
+    .cf-cook-label {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 500;
+      text-transform: lowercase;
+      color: var(--cf-accent);
+    }
+    .cf-cook-text {
+      margin: 0;
+      max-width: 34em;
+      color: var(--cf-ink);
+      font-size: calc(clamp(24px, 2.5vw, 34px) * var(--cf-scale));
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+      text-wrap: pretty;
+      overflow-wrap: break-word;
+    }
+    .cf-cook-ing { font-size: calc(18px * var(--cf-scale)); line-height: 1.4; }
+
+    .cf-cook-nav, .cf-timer-start, .cf-timer-btn {
+      font: inherit;
+      font-size: 15px;
+      text-transform: lowercase;
+      color: var(--cf-fg);
+      background: transparent;
+      border: 1px solid var(--cf-faint);
+      border-radius: 0;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .cf-cook-nav:hover:not([disabled]), .cf-timer-start:hover, .cf-timer-btn:hover { background: var(--cf-tint); }
+    .cf-cook-nav[disabled] { opacity: 0.3; cursor: default; }
+    .cf-cook-nav.is-next { background: var(--cf-fg); border-color: var(--cf-fg); color: var(--cf-bg); }
+    .cf-cook-nav.is-next:hover:not([disabled]) { background: var(--cf-fg); opacity: 0.9; }
+    /* Timer: a start button, or the time left with its controls. */
+    .cf-timer { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+    .cf-timer [hidden] { display: none; }
+    .cf-timer-start { border-color: var(--cf-fg); }
+    .cf-timer-clock {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 0 16px;
+      font-size: 17px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      color: var(--cf-bg);
+      background: var(--cf-fg);
+      border: 1px solid var(--cf-fg);
+    }
+    /* Pause, restart and stop show when you point at the timer or tab to
+       them. They keep their space, so nothing shifts as they appear. Touch
+       screens can't hover, so they always show there, and so do restart and
+       dismiss once time's up. */
+    @media (hover: hover) {
+      .cf-timer-btn { opacity: 0; transition: opacity 0.15s ease; }
+      .cf-timer:hover .cf-timer-btn,
+      .cf-timer:focus-within .cf-timer-btn,
+      .cf-timer.is-up .cf-timer-btn { opacity: 1; }
+    }
+    /* Paused: outlined, so it reads as stopped at a glance. */
+    .cf-timer.is-paused .cf-timer-clock { color: var(--cf-fg); background: transparent; }
+    .cf-tool.cf-timer-pill.is-paused { opacity: 0.7; }
+    /* Controls in the monospaced face: the timer, the step buttons, start
+       cooking, the way back, the toolbar text and the settings menu (its
+       buttons inherit). A
+       monospaced face looks bigger, so these sit a size smaller. */
+    .cf-timer-start, .cf-timer-btn, .cf-timer-clock, .cf-tool.cf-timer-pill,
+    .cf-cook-nav, .cf-tool.cf-back, .cf-start, .cf-menu {
+      font-family: var(--cf-mono);
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+    .cf-timer-clock { font-size: 16px; }
+    .cf-start { font-size: calc(15px * var(--cf-scale)); }
+    .cf-menu { min-width: 340px; }
+    /* The toolbar's text too: who's cooking, or the recipe and its site. */
+    .cf-brand-text, .cf-cook-title { font-family: var(--cf-mono); letter-spacing: 0; }
+    .cf-app-name, .cf-cook-name { font-size: 14px; }
+    /* The monospaced face has no bolder weight, so the name stands out by
+       colour instead: brown ink, like the recipe name in cooking mode. */
+    .cf-app-name { color: var(--cf-ink); }
+    .cf-source, .cf-cook-site { font-size: 12px; }
+    .cf-menu .cf-segment, .cf-menu-label { white-space: nowrap; }
+
+    /* The step, with the ingredients it uses beside it. */
+    .cf-cook-line { flex: none; height: 3px; background: var(--cf-faint); }
+    .cf-cook-line span { display: block; height: 100%; background: var(--cf-fg); transition: width 0.3s ease; }
+    .cf-cook-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; display: flex; }
+    .cf-cook-card {
+      width: 100%;
+      max-width: 1040px;
+      margin: auto;
+      padding: 40px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 28px;
+    }
+    /* All steps share one grid cell, so the box keeps the longest step's
+       height. The step you leave fades out towards one side first, then
+       the next slides in from the other (one after the other, so the two
+       texts never overlap). */
+    .cf-cook-stack { align-self: stretch; display: grid; }
+    .cf-cook-slide {
+      grid-area: 1 / 1;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 28px;
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 0.12s ease-in, transform 0.12s ease-in, visibility 0s linear 0.12s;
+    }
+    .cf-cook-slide.is-before { transform: translateX(-32px); }
+    .cf-cook-slide.is-after { transform: translateX(32px); }
+    .cf-cook-slide.is-current {
+      visibility: visible;
+      opacity: 1;
+      transform: none;
+      transition: opacity 0.2s ease-out 0.12s, transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) 0.12s, visibility 0s;
+    }
+    .cf-cook-beside {
+      align-self: stretch;
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(220px, 1fr);
+      gap: clamp(24px, 4vw, 56px);
+      align-items: start;
+    }
+    .cf-cook-beside.is-alone { grid-template-columns: minmax(0, 1fr); }
+    .cf-cook-beside-step { display: flex; flex-direction: column; align-items: flex-start; gap: 28px; }
+    .cf-cook-need {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-left: clamp(16px, 2vw, 28px);
+      border-left: 1px solid var(--cf-faint);
+    }
+    .cf-cook-need .cf-cook-ing { padding: 6px 0; }
+    .cf-cook-bar {
+      flex: none;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 24px;
+      border-top: 1px solid var(--cf-faint);
+    }
+    .cf-cook-bar > :first-child { justify-self: start; }
+    .cf-cook-bar > :last-child { justify-self: end; }
+    .cf-cook-count { font-size: 15px; color: var(--cf-ink); font-variant-numeric: tabular-nums; }
+
+    /* Finished */
+    .cf-cook-done {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 24px;
+      text-align: center;
+    }
+    .cf-cook-done-title {
+      margin: 0;
+      font-size: calc(40px * var(--cf-scale));
+      letter-spacing: -0.03em;
+      text-transform: lowercase;
+    }
+    .cf-cook-done-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+    @media (max-width: 760px) {
+      .cf-cook-beside { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+      .cf-cook-need { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--cf-faint); }
+    }
+
     @media (max-width: 600px) {
       .cf-toolbar { padding: 8px 16px; }
       .cf-card { padding: 20px 16px 64px; gap: 32px; }
@@ -2935,6 +3673,17 @@
       .cf-header.has-hero .cf-hero { grid-row: 1; align-self: start; }
       .cf-header.has-hero .cf-title { grid-row: 1; align-self: center; }
       .cf-header.has-hero .cf-meta { grid-column: 1 / -1; grid-row: 2; }
+      .cf-header.has-hero { grid-template-rows: auto auto auto; }
+      .cf-header.has-hero .cf-start { grid-column: 1 / -1; grid-row: 3; margin-top: 24px; }
+      .cf-tool.cf-timer-pill { margin-right: 4px; }
+      /* The menu spans the toolbar (which it then sits under) instead of
+         hanging off its button, so it can't run off a narrow screen. */
+      .cf-menu-wrap { position: static; }
+      .cf-menu { left: 16px; right: 16px; top: calc(100% + 4px); min-width: 0; }
+      .cf-menu .cf-segmented .cf-segment { padding: 0 7px; }
+      .cf-cook-card { padding: 24px 16px; }
+      .cf-cook-bar { padding: 10px 16px; }
+      .cf-cook-bar .cf-cook-nav { padding: 0 12px; }
     }
 
     /* Print: just the recipe, in the light palette, without the toolbar
@@ -2954,6 +3703,12 @@
       .cf-shell { position: static; overflow: visible; background: none; }
       .cf-toolbar { position: static; background: none; backdrop-filter: none; padding: 0 0 12px; }
       .cf-tools, .cf-jump, .cf-finish, .cf-progress { display: none !important; }
+      /* Printing from cooking mode prints the whole recipe. */
+      .cf-cook, .cf-back, .cf-cook-title, .cf-start { display: none !important; }
+      .cf-shell.is-cooking { display: block; }
+      .cf-shell.is-cooking > .cf-card { display: flex; }
+      .is-cooking .cf-brand-chef { display: block !important; }
+      .is-cooking .cf-brand-text { display: flex !important; }
       .cf-card { padding: 24px 0 0; gap: 32px; }
       .cf-steps li.is-current { background: none; box-shadow: none; }
       li, h2, h3 { break-inside: avoid; }
@@ -2961,7 +3716,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      * { transition: none !important; }
+      * { transition: none !important; animation: none !important; }
     }
   `;
 
@@ -2984,7 +3739,13 @@
     };
   }
 
-  window.__chefFito = { toggle, open, close, getState, transformQuantities };
+  // Which of `ingredients` a step uses, and how many minutes it names (tests).
+  function cookMatch(stepText, ingredients) {
+    const items = ingredients.map((text, index) => ({ index, text, keys: ingredientKeys(text) }));
+    return { ingredients: matchStep(stepText, items).map((item) => item.text), minutes: stepMinutes(stepText) };
+  }
+
+  window.__chefFito = { toggle, open, close, getState, transformQuantities, cookMatch };
   // Clicking while the overlay is open closes it; otherwise open it.
   if (!wasOpen) open();
 })();
