@@ -316,17 +316,19 @@
     return values.find((v) => /[a-z]/i.test(v)) || values[0];
   }
 
-  // ISO 8601 durations like "PT1H30M", "P0DT0H45M", "PT90M".
+  // ISO 8601 durations like "PT1H30M", "P0DT0H45M", "PT90M", and the full
+  // "P0Y0M0DT1H30M0.000S" form some sites write (months as 30 days).
   function formatDuration(value) {
     if (!value) return "";
     const str = String(value).trim();
+    const n = "(\\d+(?:[.,]\\d+)?)";
     const match = str.match(
-      /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i
+      new RegExp(`^P(?:${n}Y)?(?:${n}M)?(?:${n}W)?(?:${n}D)?(?:T(?:${n}H)?(?:${n}M)?(?:${n}S)?)?$`, "i")
     );
     if (!match) return cleanText(str);
 
-    const [, d = 0, h = 0, m = 0, s = 0] = match;
-    const totalMinutes = Math.round(Number(d) * 1440 + Number(h) * 60 + Number(m) + Number(s) / 60);
+    const [y, mo, w, d, h, m, s] = match.slice(1).map((v) => Number((v || "0").replace(",", ".")));
+    const totalMinutes = Math.round((y * 365 + mo * 30 + w * 7 + d) * 1440 + h * 60 + m + s / 60);
     if (!totalMinutes) return "";
 
     const days = Math.floor(totalMinutes / 1440);
@@ -915,10 +917,28 @@
     return [base.map((v) => (v / per >= 10 ? String(Math.round(v / per)) : formatFraction(v / per, steps))), label];
   }
 
+  // "180ºC/350ºF", "350°F (180°C)", "180C or 350F": the text already gives
+  // both scales, so keep only the one for `target` instead of converting
+  // each half into the same scale twice.
+  const TEMP = "(?<![\\d.,])(\\d{2,3})(\\s?(?:[°º]\\s?|degrees\\s+)?(?:(C|[Cc]elsius)|(F|[Ff]ahrenheit)))(?![\\p{L}\\p{N}])";
+  const TEMP_PAIR_RE = new RegExp(`${TEMP}(\\s*(?:/|\\(|,|or)\\s*)${TEMP}(\\))?`, "gu");
+
+  function keepOneTemperature(text, target) {
+    return text.replace(TEMP_PAIR_RE, (match, n1, u1, c1, f1, sep, n2, u2, c2, f2, close) => {
+      const isC1 = !!c1;
+      if (isC1 === !!c2) return match;
+      // A "(" needs its ")" to count as a pair.
+      if (sep.includes("(") !== !!close) return match;
+      const wantC = target === "metric";
+      return isC1 === wantC ? n1 + u1 : n2 + u2;
+    });
+  }
+
   // Scales and/or converts every quantity in a line of text. `scale` is
   // false for method steps: their numbers are times and temperatures.
   function transformQuantities(text, { factor = 1, units = "original", scale = true } = {}) {
     if (factor === 1 && units === "original") return text;
+    if (units !== "original") text = keepOneTemperature(text, units);
     return text.replace(QTY_RE, (match, n1, sep, n2, gap, unitText, ...rest) => {
       const offset = rest.find((x) => typeof x === "number");
       const groups = rest[rest.length - 1];
