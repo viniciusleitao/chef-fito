@@ -127,7 +127,10 @@ test("converts every side of a pan size", async ({ page }) => {
   expect(await metric(sheetStep)).toContain("a 38x25.5x2.5-cm rimmed baking sheet");
 
   const cases = [
-    ["an 8x8-inch pan", "metric", "an 20.5x20.5-cm pan"],
+    ["an 8x8-inch pan", "metric", "a 20.5x20.5-cm pan"],
+    // A count of pans, not a 2-by-9 pan.
+    ["2 x 9-inch round cake pans", "metric", "2 x 23-cm round cake pans"],
+    ["4x8-inch loaf pan", "metric", "10x20.5-cm loaf pan"],
     ["a 9 x 13 inch dish", "metric", "a 23 x 33 cm dish"],
     ["a 23 x 33 cm dish", "us", "a 9 x 13 in dish"],
     ["a 9-by-5-inch loaf pan", "original", "a 9-by-5-inch loaf pan"]
@@ -137,4 +140,23 @@ test("converts every side of a pan size", async ({ page }) => {
     cases
   );
   expect(results).toEqual(cases.map((c) => c[2]));
+});
+
+test("fixes a or an before a number that changed", async ({ page }) => {
+  await extractOffline(page, JAMIE_URL, savedPage("jamieoliver-com-recipes-fruit-banana-bread.html"));
+  const cases = [
+    ["In an 8-inch skillet", 1, "metric", "In a 20.5-cm skillet"],
+    ["An 8-inch skillet", 1, "metric", "A 20.5-cm skillet"],
+    ["a 20 cm tin", 1, "us", "an 8 in tin"],
+    ["Use a 28 cm pan", 1, "us", "Use an 11 in pan"],
+    ["an 8 oz block", 2, "original", "a 16 oz block"],
+    ["a 4 oz block", 2, "original", "an 8 oz block"],
+    // Numbers that didn't change keep their article.
+    ["an 11-inch tart pan and 2 cups flour", 2, "original", "an 11-inch tart pan and 4 cups flour"]
+  ];
+  const results = await page.evaluate(
+    (cases) => cases.map(([text, factor, units]) => window.__chefFito.transformQuantities(text, { factor, units })),
+    cases
+  );
+  expect(results).toEqual(cases.map((c) => c[3]));
 });

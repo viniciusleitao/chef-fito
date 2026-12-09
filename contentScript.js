@@ -993,12 +993,32 @@
         values.push(parseNumber(m[2]).value);
       }
       if (values.some((v) => !isFinite(v))) return match;
+      // "2 x 9-inch pans" is two pans, not a 2-by-9 one: a small whole
+      // number well under the other side is a count.
+      const [a, b] = values;
+      if (values.length === 2 && /^\s*[x×]\s*$/i.test(seps[1]) && Number.isInteger(a) && a <= 4 && a < b / 2) return match;
       const converted = convertAmount(values, unitKey, target, style);
       if (!converted) return match;
       const [out, label] = converted;
       const joiner = gap.includes("-") ? "-" : " ";
-      return out.map((v, i) => seps[i] + v).join("") + joiner + label;
+      return CHANGED + out.map((v, i) => seps[i] + v).join("") + joiner + label;
     });
+  }
+
+  // Marks a number the transform rewrote, so the "a" or "an" before it can
+  // be fixed afterwards ("an 8-inch" → "a 20.5-cm"). Removed before return.
+  const CHANGED = "\u0001";
+  const ARTICLE_RE = new RegExp(`\\b([Aa])(n?)(\\s+)${CHANGED}(\\d+)`, "g");
+
+  // English says "an" before 8, 11, 18, 80–89, 800…: numbers read aloud
+  // starting with a vowel sound.
+  function fixArticles(text) {
+    return text
+      .replace(ARTICLE_RE, (match, a, n, space, digits) => {
+        const vowel = digits.startsWith("8") || digits === "11" || digits === "18";
+        return `${a}${vowel ? "n" : ""}${space}${digits}`;
+      })
+      .replaceAll(CHANGED, "");
   }
 
   // "1 (14 oz) can", "1 package (8 ounces)": the parentheses give the size of
@@ -1015,7 +1035,7 @@
       text = keepOneSystem(text, units);
       text = convertDimensions(text, units);
     }
-    return text.replace(QTY_RE, (match, n1, sep, n2, gap, unitText, ...rest) => {
+    text = text.replace(QTY_RE, (match, n1, sep, n2, gap, unitText, ...rest) => {
       const offset = rest.find((x) => typeof x === "number");
       const groups = rest[rest.length - 1];
       let unitKey = unitText ? Object.keys(UNITS).find((k) => groups[`u_${k}`] != null) : null;
@@ -1055,13 +1075,14 @@
         const [out, label] = converted;
         const range = out.length > 1 ? `${out[0]}${sep}${out[1]}` : out[0];
         const joiner = label.startsWith("°") ? "" : gap && gap.includes("-") ? "-" : " ";
-        return `${range}${joiner}${label}${trailing}`;
+        return `${CHANGED}${range}${joiner}${label}${trailing}`;
       }
       if (!scaling) return match;
       const out = scaled.map((v) => formatScaled(v, first.style, unitKey));
       const range = out.length > 1 ? `${out[0]}${sep}${out[1]}` : out[0];
-      return `${range}${gap || ""}${unitText || ""}`;
+      return `${CHANGED}${range}${gap || ""}${unitText || ""}`;
     });
+    return fixArticles(text);
   }
 
   function applyQuantities() {
