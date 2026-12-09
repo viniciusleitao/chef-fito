@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Chef Fito [DEV]",
-  "description": "Strip bloated recipe pages down to just ingredients, steps, and a main image in a high-contrast, large-type cooking view.",
-  "version": "1.0.0",
+  "description": "Turn cluttered recipe pages into a clean, large-type view of just the ingredients and steps, then cook it one step at a time.",
+  "version": "1.1.0",
   "minimum_chrome_version": "102",
   "permissions": [
     "activeTab",
