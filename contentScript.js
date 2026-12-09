@@ -934,12 +934,108 @@
     });
   }
 
+  // A piece of text that is just one amount with a unit ("57 g", "about 2
+  // ounces"). Returns its unit, or null.
+  const AMOUNT_RE = new RegExp(`^\\s*(?:about\\s+|~\\s*)?${NUM}\\s*-?\\s*(?:${UNIT_ALT})\\s*$`, "iu");
+
+  function amountUnit(str) {
+    const m = str.match(AMOUNT_RE);
+    if (!m) return null;
+    const key = Object.keys(UNITS).find((k) => m.groups[`u_${k}`] != null);
+    const unit = UNITS[key];
+    return unit.kind === "mass" || unit.kind === "volume" ? unit : null;
+  }
+
+  // Recipes often give one amount in both systems: "16 ounces (454 g)",
+  // "(6 ounces, 170 g)". Converting both halves writes the same weight twice,
+  // so keep only the half already written for `target`.
+  function keepOneSystem(text, target) {
+    const other = (unit) => unit && unit.system !== "neutral" && unit.system !== target;
+    const native = (unit, kind) => unit && unit.system === target && unit.kind === kind;
+    // Inside parentheses: "(6 ounces, 170 g)" → "(170 g)".
+    text = text.replace(/\(([^()]*[,;][^()]*)\)/g, (match, inner) => {
+      const parts = inner.split(/\s*[,;]\s*/);
+      const units = parts.map(amountUnit);
+      if (units.some((u) => !u)) return match;
+      const kept = parts.filter((p, i) => !(other(units[i]) && units.some((u) => native(u, units[i].kind))));
+      return kept.length === parts.length ? match : `(${kept.join(", ")})`;
+    });
+    // An amount and its equivalent: "16 ounces (454 g)" → "454 g".
+    const pair = new RegExp(`(?<![\\p{L}\\d.,⁄])(?<main>${NUM}\\s*-?\\s*(?:${UNIT_ALT}))(?![\\p{L}\\p{N}])\\s*\\((?<paren>[^()]*)\\)`, "giu");
+    return text.replace(pair, (match, ...args) => {
+      const { main, paren } = args[args.length - 1];
+      const a = amountUnit(main);
+      const b = amountUnit(paren);
+      if (!a || !b || a.kind !== b.kind) return match;
+      if (other(a) && native(b, a.kind)) return paren.trim().replace(/^(?:about\s+|~\s*)/i, "");
+      if (native(a, b.kind) && other(b)) return main;
+      return match;
+    });
+  }
+
+  // Pan sizes: "9-by-5-inch", "15x10x1-inch", "9 x 13 in". Every side is in
+  // the last unit, so convert them all.
+  const DIMENSIONS_RE = new RegExp(
+    `(?<![\\p{L}\\d.,⁄])(${NUM})((?:\\s*(?:[x×]|-?by-?)\\s*${NUM}){1,2})(\\s*-?\\s*)(?:(?<u_inch>${UNITS.inch.words})|(?<u_cm>${UNITS.cm.words}))(?![\\p{L}\\p{N}])`,
+    "giu"
+  );
+  const SIDE_RE = new RegExp(`(\\s*(?:[x×]|-?by-?)\\s*)(${NUM})`, "giu");
+
+  function convertDimensions(text, target) {
+    return text.replace(DIMENSIONS_RE, (match, first, rest, gap, ...args) => {
+      const groups = args[args.length - 1];
+      const unitKey = groups.u_inch != null ? "inch" : "cm";
+      const style = parseNumber(first).style;
+      const seps = [""];
+      const values = [parseNumber(first).value];
+      for (const m of rest.matchAll(SIDE_RE)) {
+        seps.push(m[1]);
+        values.push(parseNumber(m[2]).value);
+      }
+      if (values.some((v) => !isFinite(v))) return match;
+      // "2 x 9-inch pans" is two pans, not a 2-by-9 one: a small whole
+      // number well under the other side is a count.
+      const [a, b] = values;
+      if (values.length === 2 && /^\s*[x×]\s*$/i.test(seps[1]) && Number.isInteger(a) && a <= 4 && a < b / 2) return match;
+      const converted = convertAmount(values, unitKey, target, style);
+      if (!converted) return match;
+      const [out, label] = converted;
+      const joiner = gap.includes("-") ? "-" : " ";
+      return CHANGED + out.map((v, i) => seps[i] + v).join("") + joiner + label;
+    });
+  }
+
+  // Marks a number the transform rewrote, so the "a" or "an" before it can
+  // be fixed afterwards ("an 8-inch" → "a 20.5-cm"). Removed before return.
+  const CHANGED = "\u0001";
+  const ARTICLE_RE = new RegExp(`\\b([Aa])(n?)(\\s+)${CHANGED}(\\d+)`, "g");
+
+  // English says "an" before 8, 11, 18, 80–89, 800…: numbers read aloud
+  // starting with a vowel sound.
+  function fixArticles(text) {
+    return text
+      .replace(ARTICLE_RE, (match, a, n, space, digits) => {
+        const vowel = digits.startsWith("8") || digits === "11" || digits === "18";
+        return `${a}${vowel ? "n" : ""}${space}${digits}`;
+      })
+      .replaceAll(CHANGED, "");
+  }
+
+  // "1 (14 oz) can", "1 package (8 ounces)": the parentheses give the size of
+  // each can, which doesn't change with the servings.
+  const PACKAGE_RE =
+    /(?:^|[^\p{L}\d])(?:\d|[¼½¾⅓⅔⅛⅜⅝⅞])\s*(?:(?:cans?|tins?|packages?|pkgs?\.?|packets?|containers?|jars?|bags?|box(?:es)?|cartons?|bottles?|envelopes?|blocks?|tubs?|sachets?)\s*)?$/iu;
+
   // Scales and/or converts every quantity in a line of text. `scale` is
   // false for method steps: their numbers are times and temperatures.
   function transformQuantities(text, { factor = 1, units = "original", scale = true } = {}) {
     if (factor === 1 && units === "original") return text;
-    if (units !== "original") text = keepOneTemperature(text, units);
-    return text.replace(QTY_RE, (match, n1, sep, n2, gap, unitText, ...rest) => {
+    if (units !== "original") {
+      text = keepOneTemperature(text, units);
+      text = keepOneSystem(text, units);
+      text = convertDimensions(text, units);
+    }
+    text = text.replace(QTY_RE, (match, n1, sep, n2, gap, unitText, ...rest) => {
       const offset = rest.find((x) => typeof x === "number");
       const groups = rest[rest.length - 1];
       let unitKey = unitText ? Object.keys(UNITS).find((k) => groups[`u_${k}`] != null) : null;
@@ -952,14 +1048,26 @@
       const trailing = unitKey ? "" : (gap || "") + (unitText || "");
 
       const before = text.slice(0, offset);
-      const inParens = (before.match(/\(/g) || []).length > (before.match(/\)/g) || []).length;
+      // Inside parentheses only weights and volumes scale ("(2 ounces; 57
+      // g)"), and not when they give a package size; "(see note 2)" stays.
+      const openParen = (() => {
+        let depth = 0;
+        for (let i = before.length - 1; i >= 0; i--) {
+          if (before[i] === ")") depth++;
+          else if (before[i] === "(" && depth-- === 0) return i;
+        }
+        return -1;
+      })();
+      const parenFixed =
+        openParen >= 0 &&
+        (!unit || (unit.kind !== "mass" && unit.kind !== "volume") || PACKAGE_RE.test(before.slice(0, openParen).trimEnd()));
       const afterTimes = /\d\s*[x×]\s*$/.test(before);
       const first = parseNumber(n1);
       const values = [first.value, n2 ? parseNumber(n2).value : null].filter((v) => v != null);
       if (values.some((v) => !isFinite(v))) return match;
 
       const scaling =
-        scale && factor !== 1 && !inParens && !afterTimes && !(unit && (unit.kind === "temp" || unit.kind === "length"));
+        scale && factor !== 1 && !parenFixed && !afterTimes && !(unit && (unit.kind === "temp" || unit.kind === "length"));
       const scaled = scaling ? values.map((v) => v * factor) : values;
 
       const converted = unit && units !== "original" ? convertAmount(scaled, unitKey, units, first.style) : null;
@@ -967,13 +1075,14 @@
         const [out, label] = converted;
         const range = out.length > 1 ? `${out[0]}${sep}${out[1]}` : out[0];
         const joiner = label.startsWith("°") ? "" : gap && gap.includes("-") ? "-" : " ";
-        return `${range}${joiner}${label}${trailing}`;
+        return `${CHANGED}${range}${joiner}${label}${trailing}`;
       }
       if (!scaling) return match;
       const out = scaled.map((v) => formatScaled(v, first.style, unitKey));
       const range = out.length > 1 ? `${out[0]}${sep}${out[1]}` : out[0];
-      return `${range}${gap || ""}${unitText || ""}`;
+      return `${CHANGED}${range}${gap || ""}${unitText || ""}`;
     });
+    return fixArticles(text);
   }
 
   function applyQuantities() {
